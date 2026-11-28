@@ -1411,8 +1411,13 @@ class PlayerWindow(Adw.ApplicationWindow):
     def _on_error(self, engine, message):
         entry = self.playlist.current
         name = entry.title if entry else ""
-        if any(h in (message or "").lower() for h in self.UNSUPPORTED_HINTS) or \
-                (entry and uri_to_path(entry.uri) and ext_of(entry.uri) not in MEDIA_EXT | PLAYLIST_EXT):
+        low = (message or "").lower()
+        local = bool(entry and uri_to_path(entry.uri))
+        # A demuxer fed a damaged local file often stops with only GStreamer's
+        # generic flow error; on a stream that error can mean other things.
+        if any(h in low for h in self.UNSUPPORTED_HINTS) or \
+                (local and "internal data stream error" in low) or \
+                (local and ext_of(entry.uri) not in MEDIA_EXT | PLAYLIST_EXT):
             self.show_osd(f"Unsupported file{': ' + name if name else ''}", 4000)
             self.toast(f"Unsupported file: {name}" if name else "Unsupported file")
             self.stack.set_visible_child_name("idle")

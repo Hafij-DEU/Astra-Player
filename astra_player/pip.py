@@ -40,6 +40,16 @@ PIP_CSS = """
 """
 _css_loaded = False
 
+MIN_SIZE = (320, 180)   # smallest size the controls still fit in
+EDGE = 8                # px band along each side that resizes the window
+# (near left, near right, near top, near bottom) -> Gdk.SurfaceEdge
+_EDGES = {(1, 0, 1, 0): "NORTH_WEST", (0, 1, 1, 0): "NORTH_EAST",
+          (1, 0, 0, 1): "SOUTH_WEST", (0, 1, 0, 1): "SOUTH_EAST",
+          (1, 0, 0, 0): "WEST", (0, 1, 0, 0): "EAST", (0, 0, 1, 0): "NORTH", (0, 0, 0, 1): "SOUTH"}
+_CURSORS = {"NORTH_WEST": "nw-resize", "NORTH_EAST": "ne-resize", "SOUTH_WEST": "sw-resize",
+            "SOUTH_EAST": "se-resize", "WEST": "w-resize", "EAST": "e-resize",
+            "NORTH": "n-resize", "SOUTH": "s-resize"}
+
 
 def _load_css():
     global _css_loaded
@@ -58,6 +68,13 @@ class PipWindow(Gtk.Window):
                          decorated=False, resizable=True, default_width=480, default_height=270,
                          css_classes=["pip-window"])
         _load_css()
+        # Smallest size the controls still fit in (16:9); the window cannot be
+        # resized below it.
+        self.set_size_request(*MIN_SIZE)
+        self._size = self.get_default_size()   # last window size, to see which side moved
+        self._fit_id = 0
+        self._resize_ids = [self.connect("notify::default-width", self._on_resized),
+                            self.connect("notify::default-height", self._on_resized)]
         self.player = player
         self._hide_id = 0
         self._user_seek_until = 0.0
@@ -135,6 +152,16 @@ class PipWindow(Gtk.Window):
         resize = Gtk.GestureClick(button=1)
         resize.connect("pressed", self._on_grip)
         grip.add_controller(resize)
+        # Every side and corner resizes too: a capture-phase press near an edge
+        # starts the compositor resize before the buttons or the move drag see it.
+        edges = Gtk.GestureClick(button=1, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        edges.connect("pressed", self._on_edge_press)
+        overlay.add_controller(edges)
+        edge_motion = Gtk.EventControllerMotion()
+        edge_motion.connect("motion", lambda _c, x, y: self.set_cursor_from_name(
+            _CURSORS.get(self._edge_at(x, y))))
+        edge_motion.connect("leave", lambda *_: self.set_cursor(None))
+        overlay.add_controller(edge_motion)
 
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", lambda *_: self._show_controls())
@@ -189,6 +216,48 @@ class PipWindow(Gtk.Window):
         gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         surface.begin_resize(Gdk.SurfaceEdge.SOUTH_EAST, device, 1,
                              self.get_width() - 4, self.get_height() - 4, ts)
+
+    def _edge_at(self, x, y):
+        """Name of the Gdk.SurfaceEdge under (x, y), or None away from the edges."""
+        w, h = self.get_width(), self.get_height()
+        return _EDGES.get((int(x < EDGE), int(x > w - EDGE), int(y < EDGE), int(y > h - EDGE)))
+
+    def _on_edge_press(self, gesture, _n, x, y):
+        edge = self._edge_at(x, y)
+        if edge is None:
+            return
+        surface, device, ts = self._event_info(gesture)
+        if surface is None or device is None:
+            return
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        surface.begin_resize(getattr(Gdk.SurfaceEdge, edge), device, 1, x, y, ts)
+
+    # Wayland has no aspect-ratio hint, so after each resize the window is
+    # brought back to the video's shape, following the side the user moved.
+    # GTK keeps default-width/height in step with the real size, so their
+    # notify signals report every resize (no vfunc override needed).
+    def _on_resized(self, *_args):
+        size = self.get_default_size()
+        if size == self._size:
+            return
+        prev, self._size = self._size, size
+        if self._fit_id:
+            GLib.source_remove(self._fit_id)
+        self._fit_id = GLib.timeout_add(250, self._fit_aspect, prev)
+
+    def _fit_aspect(self, prev):
+        self._fit_id = 0
+        ratio = self.player.engine.paintable.get_intrinsic_aspect_ratio() or 16 / 9
+        w, h = self._size
+        if abs(w - prev[0]) >= abs(h - prev[1]):
+            h = round(w / ratio)
+        else:
+            w = round(h * ratio)
+        scale = max(MIN_SIZE[0] / w, MIN_SIZE[1] / h, 1)
+        w, h = round(w * scale), round(h * scale)
+        if abs(w - self._size[0]) > 2 or abs(h - self._size[1]) > 2:
+            self.set_default_size(w, h)
+        return False
 
     def _to_fullscreen(self):
         player = self.player
@@ -269,3 +338,10 @@ class PipWindow(Gtk.Window):
         if self._tick_id:
             GLib.source_remove(self._tick_id)
             self._tick_id = 0
+        # closing changes the size too; no fit may be queued on a dead window
+        for hid in self._resize_ids:
+            self.disconnect(hid)
+        self._resize_ids = []
+        if self._fit_id:
+            GLib.source_remove(self._fit_id)
+            self._fit_id = 0
