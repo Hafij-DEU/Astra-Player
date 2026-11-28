@@ -323,7 +323,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.extras = Gtk.Box(spacing=2)
         for w in (btn("document-open-symbolic", "Open files (Ctrl+O)", "win.open"),
                   btn("folder-videos-symbolic", "Play a folder (Ctrl+F)", "win.open-folder"),
-                  self.repeat_btn, self.record_btn,
+                  self.record_btn,
                   menu_btn("audio-x-generic-symbolic", "Audio", self.audio_menu),
                   menu_btn("applications-graphics-symbolic", "Video & filters", self.video_menu)):
             if isinstance(w, Gtk.MenuButton):
@@ -333,7 +333,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.info_label = Gtk.Label(css_classes=["badge-info"], ellipsize=3, max_width_chars=28)
         self.start_box = Gtk.Box(spacing=2)
         self.start_box.append(btn("media-playback-stop-symbolic", "Stop (F4)", "win.stop"))
-        # The most used options stay on the dock: subtitles, speed, playlist, PiP.
+        # The most used options stay on the dock: subtitles, speed, playlist, repeat, PiP.
         self.speed_btn = Gtk.MenuButton(tooltip_text="Speed (C / X / Z)", menu_model=self.speed_menu,
                                         direction=Gtk.ArrowType.UP, always_show_arrow=False,
                                         css_classes=["flat", "ctl", "speed-chip"], focus_on_click=False)
@@ -342,9 +342,11 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.quick = Gtk.Box(spacing=2, css_classes=["quick"])
         self.quick.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["quick-sep"],
                                         margin_start=4, margin_end=4, margin_top=8, margin_bottom=8))
-        for w in (menu_btn("media-view-subtitles-symbolic", "Subtitles", self.subtitle_menu),
+        self.subs_btn = menu_btn("media-view-subtitles-symbolic", "Subtitles", self.subtitle_menu)
+        for w in (self.subs_btn,
                   self.speed_btn,
                   btn("view-list-symbolic", "Playlist (F6)", "win.show-playlist"),
+                  self.repeat_btn,
                   btn("astra-pip-symbolic", "Picture in picture (Ctrl+P)", "win.pip")):
             self.quick.append(w)
         self.start_box.append(self.quick)
@@ -2318,7 +2320,8 @@ class PlayerWindow(Adw.ApplicationWindow):
         mode = self.settings["show_clock"]
         show = mode == "always" or (mode == "fullscreen" and self.is_fullscreen())
         if show:
-            self.clock.set_label(time.strftime("%H:%M"))
+            # 12-hour, no AM/PM: "9:05", "11:48"
+            self.clock.set_label(time.strftime("%I:%M").lstrip("0"))
         self.clock.set_visible(show)
         return True
 

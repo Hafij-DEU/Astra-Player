@@ -125,35 +125,6 @@ scale.seekbar marks indicator {
   color: var(--accent-color);
 }
 
-.pip-window {
-  background-color: #000000;
-}
-
-button.pip-btn {
-  min-width: 38px;
-  min-height: 38px;
-  padding: 0;
-  border-radius: 999px;
-  color: #ffffff;
-  background-color: alpha(#000000, 0.6);
-}
-
-button.pip-btn:hover {
-  background-color: alpha(#000000, 0.8);
-}
-
-.pip-grip {
-  color: alpha(#ffffff, 0.8);
-  background-color: alpha(#000000, 0.5);
-  border-radius: 6px;
-  padding: 3px;
-  -gtk-icon-transform: rotate(-45deg);
-}
-
-.pip-hint {
-  font-size: 10.5pt;
-}
-
 /* ---------------------------------------------------------------- 1.7 */
 
 .controls .transport button.play {
@@ -207,6 +178,7 @@ headerbar.fs .header-extras button {
   color: #ffffff;
 }
 
+/* The clock sits on the video, so it stays white in every look and theme. */
 .clock {
   font-size: 15pt;
   font-weight: 700;

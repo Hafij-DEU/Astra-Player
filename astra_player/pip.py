@@ -5,7 +5,51 @@ twice. Wayland does not let an app place itself above other windows, so the
 window explains how to pin it (Alt+Space › Always on Top) the first time.
 """
 
+import time
+
 from gi.repository import Gdk, GLib, Graphene, Gtk
+
+from .playlist import fmt_time
+
+# Own provider, one level above the look CSS (APPLICATION + 1), so no glass
+# style can turn these white-on-dark controls into light-on-video ones.
+PIP_CSS = """
+.pip-window { background-color: #000000; }
+.pip-window .pip-panel { background-color: alpha(#000000, 0.62); border-radius: 14px;
+  padding: 4px 10px 6px 10px; }
+.pip-window button.pip-btn { min-width: 36px; min-height: 36px; padding: 0; border-radius: 999px;
+  border: none; box-shadow: none; background-image: none; color: #ffffff;
+  background-color: alpha(#000000, 0.75); }
+.pip-window .pip-panel button.pip-btn { background-color: transparent; }
+.pip-window button.pip-btn:hover, .pip-window .pip-panel button.pip-btn:hover {
+  background-color: alpha(#ffffff, 0.18); }
+.pip-window button.pip-btn image, .pip-window button.pip-btn label { color: #ffffff; }
+.pip-window button.pip-btn.play { background-color: #ffffff; }
+.pip-window button.pip-btn.play image { color: #141416; }
+.pip-window .pip-time { color: #ffffff; font-size: 9pt; }
+.pip-window scale.pip-seek { padding: 6px 0; min-height: 10px; }
+.pip-window scale.pip-seek trough { background-color: alpha(#ffffff, 0.28); min-height: 4px;
+  border-radius: 99px; }
+.pip-window scale.pip-seek highlight { background-color: #ffffff; background-image: none;
+  border-radius: 99px; }
+.pip-window scale.pip-seek slider { min-width: 12px; min-height: 12px; margin: -5px;
+  background-color: #ffffff; box-shadow: none; border: none; }
+.pip-window .pip-grip { color: alpha(#ffffff, 0.8); background-color: alpha(#000000, 0.5);
+  border-radius: 6px; padding: 3px; -gtk-icon-transform: rotate(-45deg); }
+.pip-window .pip-hint { font-size: 10.5pt; }
+"""
+_css_loaded = False
+
+
+def _load_css():
+    global _css_loaded
+    if _css_loaded:
+        return
+    provider = Gtk.CssProvider()
+    provider.load_from_string(PIP_CSS)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
+                                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2)
+    _css_loaded = True
 
 
 class PipWindow(Gtk.Window):
@@ -13,30 +57,56 @@ class PipWindow(Gtk.Window):
         super().__init__(application=player.app, title="Astra Player — Picture in picture",
                          decorated=False, resizable=True, default_width=480, default_height=270,
                          css_classes=["pip-window"])
+        _load_css()
         self.player = player
         self._hide_id = 0
+        self._user_seek_until = 0.0
 
         picture = Gtk.Picture(paintable=player.engine.paintable, can_shrink=True,
                               content_fit=Gtk.ContentFit.CONTAIN, hexpand=True, vexpand=True)
         overlay = Gtk.Overlay(css_classes=["video-area"])
         overlay.set_child(picture)
 
-        def button(icon, tip, cb):
-            b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["circular", "pip-btn"],
-                           focus_on_click=False)
+        def button(icon, tip, cb, *extra):
+            b = Gtk.Button(icon_name=icon, tooltip_text=tip, focus_on_click=False,
+                           css_classes=["circular", "pip-btn", *extra])
             b.connect("clicked", lambda _b: cb())
             return b
 
-        self.play_btn = button("media-playback-pause-symbolic", "Play / pause (Space)", player.engine.toggle)
-        bar = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=10)
-        bar.append(button("media-seek-backward-symbolic", "Back 10 s", lambda: player.seek_by(-10)))
-        bar.append(self.play_btn)
-        bar.append(button("media-seek-forward-symbolic", "Forward 10 s", lambda: player.seek_by(10)))
+        # bottom panel: seek bar over previous / back / play / forward / next
+        self.pos_label = Gtk.Label(label="00:00", css_classes=["pip-time", "numeric"])
+        self.dur_label = Gtk.Label(label="00:00", css_classes=["pip-time", "numeric"])
+        self.seek = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 1)
+        self.seek.set_hexpand(True)
+        self.seek.set_draw_value(False)
+        self.seek.set_focusable(False)
+        self.seek.add_css_class("pip-seek")
+        self.seek.connect("change-value", self._on_seek)
+        seek_row = Gtk.Box(spacing=8)
+        seek_row.append(self.pos_label)
+        seek_row.append(self.seek)
+        seek_row.append(self.dur_label)
+        self.play_btn = button("media-playback-pause-symbolic", "Play / pause (Space)",
+                               player.engine.toggle, "play")
+        buttons = Gtk.Box(spacing=4, halign=Gtk.Align.CENTER)
+        buttons.append(button("media-skip-backward-symbolic", "Previous video (Page Up)",
+                              lambda: player.step_playlist(-1)))
+        buttons.append(button("media-seek-backward-symbolic", "Back 10 s", lambda: player.seek_by(-10)))
+        buttons.append(self.play_btn)
+        buttons.append(button("media-seek-forward-symbolic", "Forward 10 s", lambda: player.seek_by(10)))
+        buttons.append(button("media-skip-forward-symbolic", "Next video (Page Down)",
+                              lambda: player.step_playlist(1)))
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.END,
+                      margin_start=10, margin_end=34, margin_bottom=8, css_classes=["pip-panel"])
+        bar.append(seek_row)
+        bar.append(buttons)
         top = Gtk.Box(spacing=6, halign=Gtk.Align.END, valign=Gtk.Align.START,
                       margin_top=8, margin_end=8)
-        top.append(button("view-restore-symbolic", "Back to the full window (Esc, double-click)",
+        # "back to the window" uses the dock's PiP icon (the same button turns
+        # PiP on there); Enter / F11 still go straight to fullscreen (_on_key)
+        top.append(button("astra-pip-symbolic", "Leave picture in picture: back to the full window "
+                          "(Esc, double-click)",
                           player.leave_pip))
-        top.append(button("view-fullscreen-symbolic", "Back to fullscreen (Enter)", self._to_fullscreen))
         top.append(button("window-close-symbolic", "Pause and close picture in picture", self._close_all))
         grip = Gtk.Image(icon_name="list-drag-handle-symbolic", halign=Gtk.Align.END,
                          valign=Gtk.Align.END, margin_end=4, margin_bottom=4,
@@ -80,6 +150,8 @@ class PipWindow(Gtk.Window):
         self.connect("close-request", self._on_close_request)
         self._state_id = player.engine.connect("state-changed", self._on_state)
         self._on_state(player.engine, player.engine.playing)
+        self._tick_id = GLib.timeout_add(250, self._tick)
+        self._tick()
         self._show_controls(4000)
 
     def show_hint(self, text, ms=6000):
@@ -135,9 +207,36 @@ class PipWindow(Gtk.Window):
             self.player.seek_by(-5)
         elif name == "right":
             self.player.seek_by(5)
+        elif name == "page_up":
+            self.player.step_playlist(-1)
+        elif name == "page_down":
+            self.player.step_playlist(1)
         else:
             return False
         return True
+
+    def _tick(self):
+        """Keep the seek bar and times in step with playback."""
+        e = self.player.engine
+        dur = e.duration() if e.uri else None
+        pos = e.position() if e.uri else None
+        if dur:
+            if abs(self.seek.get_adjustment().get_upper() - dur) > 0.5:
+                self.seek.set_range(0, dur)
+            self.dur_label.set_label(fmt_time(dur))
+        if pos is not None and time.monotonic() > self._user_seek_until:
+            self.seek.set_value(pos)
+            self.pos_label.set_label(fmt_time(pos))
+        return True
+
+    def _on_seek(self, _scale, _scroll, value):
+        if not self.player.engine.uri:
+            return True
+        self._user_seek_until = time.monotonic() + 0.4
+        self.pos_label.set_label(fmt_time(value))
+        self.player.engine.seek(value, accurate=False)
+        self._show_controls()
+        return False
 
     def _show_controls(self, ms=2500):
         for w in self.controls:
@@ -167,3 +266,6 @@ class PipWindow(Gtk.Window):
         if self._hide_id:
             GLib.source_remove(self._hide_id)
             self._hide_id = 0
+        if self._tick_id:
+            GLib.source_remove(self._tick_id)
+            self._tick_id = 0

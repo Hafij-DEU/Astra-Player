@@ -291,7 +291,8 @@ def v17_checks(win):
         win.view.set_reveal_bottom_bars(True)
         win.set_cursor(None)
     win._arrange_controls(False)
-    check("window layout restored", win.extras.get_parent() is win.start_box)
+    check("window layout restored", win.extras.get_parent() is win.header_extras
+          and not win.controls.has_css_class("fs"))
 
     win.activate_action("win.clock", GLib.Variant.new_string("always"))
     pump(1.2)

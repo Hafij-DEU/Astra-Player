@@ -60,7 +60,6 @@ scale.seekbar marks indicator {{ color: #a5b4fc; }}
 .seek-preview {{ border-radius: 12px; border: {L_RIM}; box-shadow: 0 10px 24px -10px rgba(0,0,0,0.6); }}
 headerbar.fs {{ {L_GLASS} border-bottom: {L_RIM}; }}
 .idle-logo {{ color: #a5b4fc; }}
-.clock {{ color: #eeedf9; }}
 """
 
 # ---- Lumina Colourful in Astra: the whole window in colour -------------------
@@ -143,7 +142,6 @@ headerbar.fs, headerbar.fs .header-extras button {{ color: {text}; }}
 .idle-logo {{ opacity: 1; }}
 .idle-title {{ color: {t["title"]}; }}
 .idle-hint {{ color: {soft}; }}
-.clock {{ color: {text}; }}
 """
 
 
