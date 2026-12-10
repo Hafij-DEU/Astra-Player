@@ -96,9 +96,9 @@ class AstraApp(Adw.Application):
                      "Users are responsible for complying with the terms of service and "
                      "copyright of the content they play or download.\n\n"
                      "This app was generated with AI. Developer support may not be available.",
-            issue_url="https://github.com/Hafij-DEU/video-player/issues",
+            issue_url="https://github.com/Hafij-DEU/Astra-Player/issues",
         )
-        about.add_link("GitHub", "https://github.com/Hafij-DEU/video-player")
+        about.add_link("GitHub", "https://github.com/Hafij-DEU/Astra-Player")
         about.add_acknowledgement_section("Built with", [
             "GStreamer https://gstreamer.freedesktop.org", "FFmpeg https://ffmpeg.org",
             "yt-dlp https://github.com/yt-dlp/yt-dlp", "whisper.cpp https://github.com/ggml-org/whisper.cpp",

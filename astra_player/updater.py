@@ -16,7 +16,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-REPO = "Hafij-DEU/video-player"
+REPO = "Hafij-DEU/Astra-Player"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 CHECK_INTERVAL = 24 * 3600
 

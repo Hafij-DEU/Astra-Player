@@ -47,7 +47,7 @@ Replaces: kiln-player
 Conflicts: kiln-player
 Recommends: gstreamer1.0-plugins-extra, gstreamer1.0-pipewire, yt-dlp, whisper.cpp, ffmpeg, python3-secretstorage
 Suggests: libggml0-backend-vulkan
-Homepage: https://github.com/Hafij-DEU/video-player
+Homepage: https://github.com/Hafij-DEU/Astra-Player
 Description: free media player with every codec built in
  Astra Player is a PotPlayer-style video and music player for Linux.
  It plays nearly every format through FFmpeg (gst-libav) and GStreamer:

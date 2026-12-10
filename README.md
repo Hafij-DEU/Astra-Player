@@ -7,13 +7,13 @@
 **A free, PotPlayer-style media player for Linux.**<br>
 No ads. No account. No subscription. No codec packs to hunt for later.
 
-[![Latest release](https://img.shields.io/github/v/release/Hafij-DEU/video-player?label=release&color=f5a623)](https://github.com/Hafij-DEU/video-player/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Hafij-DEU/Astra-Player?label=release&color=f5a623)](https://github.com/Hafij-DEU/Astra-Player/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)
 ![GTK 4 + libadwaita](https://img.shields.io/badge/GTK%204-libadwaita-4a86cf)
 ![GStreamer](https://img.shields.io/badge/engine-GStreamer%20%2B%20FFmpeg-8a2be2)
 
-[Download](https://github.com/Hafij-DEU/video-player/releases/latest) ·
+[Download](https://github.com/Hafij-DEU/Astra-Player/releases/latest) ·
 [Features](#features) ·
 [Hotkeys](#hotkeys) ·
 [YouTube help](#youtube) ·
@@ -39,7 +39,7 @@ No ads. No account. No subscription. No codec packs to hunt for later.
 ## Install
 
 Download the latest `.deb` from
-[Releases](https://github.com/Hafij-DEU/video-player/releases/latest) and
+[Releases](https://github.com/Hafij-DEU/Astra-Player/releases/latest) and
 install it with apt, which also pulls in every codec:
 
 ```bash
@@ -56,7 +56,7 @@ updates. Turn this off in Preferences.
 <summary><b>Build the package from source</b></summary>
 
 ```bash
-git clone https://github.com/Hafij-DEU/video-player.git
+git clone https://github.com/Hafij-DEU/Astra-Player.git
 cd video-player
 ./packaging/build-deb.sh                 # writes dist/astra-player_<version>_all.deb
 sudo apt install ./dist/astra-player_*_all.deb
