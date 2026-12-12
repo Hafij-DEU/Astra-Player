@@ -376,6 +376,9 @@ def lumina_colours(spec):
         return triad(system_accent())
     if which == "CUSTOM":
         return triad(spec.get("lumina-colour", "#8b5cf6"))
+    if which == "BLUSH":  # pink + peach, strong colour = system accent
+        a, _, c = LUMINA_SETS["BLUSH"]
+        return (a, system_accent(), c)
     return LUMINA_SETS.get(which, LUMINA_SETS["AURORA"])
 CARD_SHADOW = "0 10px 24px -12px rgba(76,61,180,0.30), 0 2px 6px -2px rgba(76,61,180,0.10)"
 
