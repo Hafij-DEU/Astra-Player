@@ -412,7 +412,7 @@ class PreferencesDialog:
         lum.add(style)
         names = {"AURORA": "Aurora (pink, violet, sky)", "SUNSET": "Sunset (orange, pink, violet)",
                  "OCEAN": "Ocean (cyan, blue, indigo)", "CANDY": "Candy (pink, lilac, mint)",
-                 "FOREST": "Forest (green, teal, sky)", "ACCENT": "System accent colour",
+                 "FOREST": "Forest (green, teal, sky)", "BLUSH": "Blush (pink, rose, peach)", "ACCENT": "System accent colour",
                  "CUSTOM": "Custom colour"}
         col_keys = list(pg.LUMINA_COLOURS)
         colours = Adw.ComboRow(title="Colours", model=Gtk.StringList.new([names[k] for k in col_keys]))

@@ -46,12 +46,13 @@ MATERIALS = ("GLASS", "GLOSS")
 STYLES = ("CLEAR", "FROSTED", "GEL", "TINTED", "SMOKE", "HALO", "GLOW", "PLANNER")
 # Lumina (style PLANNER) options, global or per app like every other glass key:
 #   lumina=CALM (the v3 indigo look) | COLOURFUL (colour sets / accent / custom)
-#   lumina-colours=AURORA|SUNSET|OCEAN|CANDY|FOREST|ACCENT|CUSTOM
+#   lumina-colours=AURORA|SUNSET|OCEAN|CANDY|FOREST|BLUSH|ACCENT|CUSTOM
 #   lumina-colour=#rrggbb (for CUSTOM)   lumina-intensity=20..100
 LUMINA_STYLES = ("CALM", "COLOURFUL")
 LUMINA_SETS = {"AURORA": ("#ec4899", "#8b5cf6", "#38bdf8"), "SUNSET": ("#f97316", "#ec4899", "#8b5cf6"),
                "OCEAN": ("#06b6d4", "#3b82f6", "#6366f1"), "CANDY": ("#f472b6", "#a78bfa", "#34d399"),
-               "FOREST": ("#22c55e", "#14b8a6", "#0ea5e9")}
+               "FOREST": ("#22c55e", "#14b8a6", "#0ea5e9"),
+               "BLUSH": ("#f49ab0", "#d6336c", "#f2b894")}
 LUMINA_COLOURS = tuple(LUMINA_SETS) + ("ACCENT", "CUSTOM")
 # GNOME 47+ accent-color names (org.gnome.desktop.interface)
 GNOME_ACCENTS = {"blue": "#3584e4", "teal": "#2190a4", "green": "#3a944a", "yellow": "#c88800",
