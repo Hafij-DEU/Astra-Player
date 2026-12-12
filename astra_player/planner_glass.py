@@ -431,6 +431,12 @@ def tokens(dark, see_through=False, opacity=100, spec=None):
     if cols:  # COLOURFUL: backdrop, accents and selection from the chosen colours
         c1, c2, c3 = cols
         k = (spec.get("lumina-intensity", 70) or 70) / 100
+        # Blush: the least accent tint (one hue, lowest strength, fainter washes)
+        blush = spec.get("lumina-colours") == "BLUSH"
+        if blush:
+            c1 = c3 = c2
+            k = 0.2
+        m = 0.5 if blush else 1.0
         # colour goes into a few headings, icons and selections; the backdrop
         # keeps only a faint tint so window edges stay calm (no coloured glows)
         if dark:
@@ -438,24 +444,24 @@ def tokens(dark, see_through=False, opacity=100, spec=None):
             stops = (mix(c1, base, 0.09 * k), mix(c2, base, 0.08 * k), mix(c3, base, 0.07 * k))
             on = (255, 255, 255)
             t.update(accent_text=to_hex(mix(c2, on, 0.60)), btn_text=to_hex(mix(c2, on, 0.55)),
-                     title=to_hex(mix(c2, on, 0.50 + 0.3 * k)), chip_line=rgba(c3, 0.30),
-                     sel=rgba(c2, 0.18))
+                     title=to_hex(mix(c2, on, 0.50 + 0.3 * k)), chip_line=rgba(c3, 0.30 * m),
+                     sel=rgba(c2, 0.18 * m))
         else:
             base = (250, 248, 255)
             stops = (mix(c1, base, 0.06 * k), mix(c2, base, 0.045 * k), mix(c3, base, 0.055 * k))
             ink = (20, 16, 40)
             t.update(accent_text=to_hex(mix(c2, ink, 0.80)), btn_text=to_hex(mix(c2, ink, 0.78)),
                      title=to_hex(mix(c2, ink, 0.60 + 0.25 * k)),
-                     chip_line="rgba(255,255,255,0.85)", sel=rgba(c2, 0.14),
-                     hair=rgba(c2, 0.12),
+                     chip_line="rgba(255,255,255,0.85)", sel=rgba(c2, 0.14 * m),
+                     hair=rgba(c2, 0.12 * m),
                      # white buttons vanish on white glass cards: a faint wash of
                      # the hue and a hairline keep them visible but quiet
-                     btn=rgba(c2, 0.08), btn_hover=rgba(c2, 0.14), btn_line=rgba(c2, 0.22))
+                     btn=rgba(c2, 0.08 * m), btn_hover=rgba(c2, 0.14 * m), btn_line=rgba(c2, 0.22 * m))
         # ONE hue (the middle colour) for heading/icon ink and its chip
         on_ = (255, 255, 255) if dark else (20, 16, 40)
         tone = 0.62 + 0.2 * k if dark else 0.78 + 0.12 * k
         t["i2"] = to_hex(mix(c2, on_, tone))
-        t["chip2"] = rgba(c2, (0.20 if dark else 0.14) * (0.6 + 0.6 * k))
+        t["chip2"] = rgba(c2, (0.20 if dark else 0.14) * (0.6 + 0.6 * k) * m)
         t.update(a1=c1, a2=c2, a3=c3, accent="linear-gradient(135deg, %s, %s)" % (c1, c2),
                  accent_shadow="0 4px 10px -6px rgba(0,0,0,0.35)", shade="%d,%d,%d" % rgb(c2),
                  colourful=True)
