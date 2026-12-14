@@ -122,6 +122,11 @@ class SettingsTypeTest(unittest.TestCase):
         self.assertEqual(s["volume"], 0.5)
         self.assertEqual(s["update_last_check"], 1700000000.5)
         self.assertEqual(s["recent"], ["a", "b"])
+        self.assertIs(s["auto_hide_controls"], True)
+
+    def test_auto_hide_controls_setting_validation(self):
+        self.assertIs(self.load({"auto_hide_controls": False})["auto_hide_controls"], False)
+        self.assertIs(self.load({"auto_hide_controls": "no"})["auto_hide_controls"], True)
 
 
 if __name__ == "__main__":

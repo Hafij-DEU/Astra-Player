@@ -30,6 +30,7 @@ DEFAULTS = {
     "eq_bands": [0.0] * 10,
     "show_playlist": False,
     "show_clock": "fullscreen",  # fullscreen | always | off
+    "auto_hide_controls": True,
     "check_updates": True,
     "update_last_check": 0,
     "sub_style": "modern",  # modern (box) | classic (outline)

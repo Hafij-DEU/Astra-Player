@@ -228,9 +228,21 @@ toolbarview > .bottom-bar {
   background-color: #000000;
   box-shadow: none;
 }
-/* fullscreen: no black strip, the video runs to the screen edge */
-toolbarview.fs > .bottom-bar {
+/* fullscreen or overlay-controls: no black strip, the video runs to the edge */
+toolbarview.fs > .bottom-bar,
+toolbarview.overlay-controls > .bottom-bar {
   background-color: transparent;
+}
+.controls.dock.overlay-controls {
+  background-color: alpha(#0b0b0d, 0.46);
+  border: 1px solid alpha(#ffffff, 0.14);
+  box-shadow: 0 8px 24px alpha(#000000, 0.40);
+}
+.controls.dock.overlay-controls button.ctl {
+  color: #ffffff;
+}
+.controls.dock.overlay-controls scale.seekbar trough {
+  background-color: alpha(#ffffff, 0.22);
 }
 .controls.dock {
   margin: 10px 12px 14px 12px;

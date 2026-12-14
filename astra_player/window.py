@@ -144,6 +144,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self._user_seek_until = 0.0
         self._osd_timeout = 0
         self._hide_timeout = 0
+        self._controls_hovered = False
         self._click_timeout = 0
         self._inhibit_cookie = 0
         self._last_resume_save = 0.0
@@ -559,6 +560,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         sec.append("Playlist", "win.show-playlist")
         sec.append("Saved playlists", "win.library")
         sec.append("Fullscreen", "win.fullscreen")
+        sec.append("Auto-hide controls", "win.auto-hide-controls")
         sec.append("Picture in picture", "win.pip")
         clock = Gio.Menu()
         for key, label in (("fullscreen", "In fullscreen"), ("always", "Always"), ("off", "Off")):
@@ -675,6 +677,8 @@ class PlayerWindow(Adw.ApplicationWindow):
         add("screenshot", simple(self.screenshot))
         add("show-playlist", self._act_bool("show-playlist", self._set_playlist_visible),
             state=GLib.Variant.new_boolean(self.settings["show_playlist"]))
+        add("auto-hide-controls", self._act_bool("auto-hide-controls", self._set_auto_hide_controls),
+            state=GLib.Variant.new_boolean(self.settings["auto_hide_controls"]))
         add("fullscreen", simple(self.toggle_fullscreen))
         add("back10", simple(lambda: self.seek_by(-10)))
         add("save-video", simple(self.save_video))
@@ -786,7 +790,13 @@ class PlayerWindow(Adw.ApplicationWindow):
 
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", self._on_motion)
+        motion.connect("leave", self._on_window_leave)
         self.add_controller(motion)
+
+        ctl_motion = Gtk.EventControllerMotion()
+        ctl_motion.connect("enter", self._on_controls_enter)
+        ctl_motion.connect("leave", self._on_controls_leave)
+        self.controls.add_controller(ctl_motion)
 
         drop = Gtk.DropTarget(actions=Gdk.DragAction.COPY)
         drop.set_gtypes([Gdk.FileList, str])
@@ -898,19 +908,49 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.change_volume(-0.05 if dy > 0 else 0.05)
         return True
 
+    def _overlay_controls_active(self):
+        """True in windowed video playback when floating/auto-hide controls are enabled."""
+        return (not self.is_fullscreen()
+                and self.settings["auto_hide_controls"]
+                and self.stack.get_visible_child_name() == "video")
+
+    def _bottom_overlays_video(self):
+        return self.is_fullscreen() or self._overlay_controls_active()
+
+    def _cancel_autohide(self):
+        if self._hide_timeout:
+            GLib.source_remove(self._hide_timeout)
+            self._hide_timeout = 0
+
+    def _schedule_autohide(self, delay=2500):
+        self._cancel_autohide()
+        if self._bottom_overlays_video() and self.engine.playing:
+            self._hide_timeout = GLib.timeout_add(delay, self._autohide)
+
+    def _on_controls_enter(self, *_args):
+        self._controls_hovered = True
+
+    def _on_controls_leave(self, *_args):
+        self._controls_hovered = False
+        self._schedule_autohide()
+
+    def _on_window_leave(self, *_args):
+        self._controls_hovered = False
+        if self._overlay_controls_active() and self.engine.playing:
+            self._schedule_autohide(800)
+
     def _on_motion(self, ctrl, x, y):
         if getattr(self, "_last_motion", None) == (int(x), int(y)):
             return
         self._last_motion = (int(x), int(y))
-        if not self.is_fullscreen():
+        if not self._bottom_overlays_video():
             return
-        self.view.set_reveal_top_bars(True)
+        if self.is_fullscreen():
+            self.view.set_reveal_top_bars(True)
+            self.set_cursor(None)
         self.view.set_reveal_bottom_bars(True)
-        self.set_cursor(None)
         self._apply_sub_pos()
-        if self._hide_timeout:
-            GLib.source_remove(self._hide_timeout)
-        self._hide_timeout = GLib.timeout_add(2500, self._autohide)
+        self._schedule_autohide()
 
     def _menu_open(self):
         """True while a menu or other popover of this window is showing."""
@@ -927,15 +967,20 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def _autohide(self):
         self._hide_timeout = 0
-        if self.is_fullscreen() and self.engine.playing and self._menu_open():
-            # Hiding the bars would close a menu opened from them: look again later.
+        fs = self.is_fullscreen()
+        overlay = self._overlay_controls_active()
+        if not (fs or overlay) or not self.engine.playing:
+            return False
+        if self._menu_open() or self._controls_hovered:
+            # Hiding the bars would close a menu opened from them or interrupt pointer hover.
             self._hide_timeout = GLib.timeout_add(2500, self._autohide)
             return False
-        if self.is_fullscreen() and self.engine.playing:
+        if fs:
             self.view.set_reveal_top_bars(False)
-            self.view.set_reveal_bottom_bars(False)
             self.set_cursor(Gdk.Cursor.new_from_name("none", None))
-            self._apply_sub_pos()
+        self.view.set_reveal_bottom_bars(False)
+        self._hide_seek_preview()
+        self._apply_sub_pos()
         return False
 
     def _on_drop(self, target, value, x, y):
@@ -1340,10 +1385,15 @@ class PlayerWindow(Adw.ApplicationWindow):
         elif not playing and self._inhibit_cookie:
             self.app.uninhibit(self._inhibit_cookie)
             self._inhibit_cookie = 0
-        if not playing and self.is_fullscreen():
-            self.view.set_reveal_top_bars(True)
+        if not playing and self._bottom_overlays_video():
+            self._cancel_autohide()
+            if self.is_fullscreen():
+                self.view.set_reveal_top_bars(True)
+                self.set_cursor(None)
             self.view.set_reveal_bottom_bars(True)
-            self.set_cursor(None)
+            self._apply_sub_pos()
+        elif playing and self._bottom_overlays_video():
+            self._schedule_autohide()
         self.app.emit_player_changed()
 
     def _on_loaded(self, engine):
@@ -2134,15 +2184,46 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def _on_fullscreen_changed(self, *_args):
         fs = self.is_fullscreen()
-        self.view.set_extend_content_to_top_edge(fs)
-        self.view.set_extend_content_to_bottom_edge(fs)
         self._arrange_controls(fs)
+        self._sync_controls_overlay()
         GLib.timeout_add(300, lambda: self._apply_sub_pos() and False)
         self.view.set_reveal_top_bars(True)
         self.view.set_reveal_bottom_bars(True)
         self.set_cursor(None)
-        if fs:
-            self._hide_timeout = GLib.timeout_add(2500, self._autohide)
+        if fs or self._overlay_controls_active():
+            self._schedule_autohide()
+
+    def _sync_controls_overlay(self):
+        """Extend video under the bottom bar and style it translucent when auto-hide is active."""
+        view = getattr(self, "view", None)
+        if view is None:
+            return
+        fs = self.is_fullscreen()
+        overlay = self._overlay_controls_active()
+        view.set_extend_content_to_top_edge(fs)
+        view.set_extend_content_to_bottom_edge(fs or overlay)
+        for widget in (self.controls, view):
+            if overlay:
+                widget.add_css_class("overlay-controls")
+            else:
+                widget.remove_css_class("overlay-controls")
+        if not (fs or overlay):
+            self._cancel_autohide()
+            view.set_reveal_top_bars(True)
+            view.set_reveal_bottom_bars(True)
+            self.set_cursor(None)
+        elif self.engine.playing:
+            self._schedule_autohide()
+        else:
+            self._cancel_autohide()
+            view.set_reveal_bottom_bars(True)
+        self._apply_sub_pos()
+
+    def _set_auto_hide_controls(self, enabled):
+        self.settings["auto_hide_controls"] = bool(enabled)
+        self._sync_controls_overlay()
+        if not self.is_fullscreen() and self.stack.get_visible_child_name() == "video":
+            GLib.timeout_add(300, lambda: self._apply_sub_pos() and False)
 
     def _arrange_controls(self, fs):
         """Fullscreen or windowed: dock width, fs classes, clock, button."""
@@ -2185,6 +2266,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             view.add_css_class("stage-video")
         else:
             view.remove_css_class("stage-video")
+        self._sync_controls_overlay()
 
     DOCK_WIDTH = 940
 
@@ -2208,9 +2290,9 @@ class PlayerWindow(Adw.ApplicationWindow):
                       f"Subtitle position {round((1 - self.settings['sub_pos']) * 100)}% from bottom")
 
     def _apply_sub_pos(self):
-        """Lift the subtitles above the floating controls while they are shown in fullscreen."""
+        """Lift the subtitles above the floating controls while they are shown over the video."""
         lift = 0.0
-        if self.is_fullscreen() and self.view.get_reveal_bottom_bars():
+        if self._bottom_overlays_video() and self.view.get_reveal_bottom_bars():
             oh = self.overlay.get_height() or 1
             lift = (self.controls_clamp.get_height() + 30) / oh
         self._sub_lift = lift

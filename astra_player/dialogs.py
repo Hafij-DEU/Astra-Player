@@ -353,6 +353,9 @@ class PreferencesDialog:
         page = Adw.PreferencesPage(title="General", icon_name="preferences-system-symbolic")
         play = Adw.PreferencesGroup(title="Playback")
         play.add(self._switch("Resume where you left off", "resume_playback"))
+        play.add(self._switch("Auto-hide controls", "auto_hide_controls",
+                              "Float a translucent control bar over the video and hide it during playback",
+                              self._auto_hide_changed))
         play.add(self._switch("Add other files from the same folder", "auto_add_folder"))
         play.add(self._switch("Hardware video decoding (VA-API)", "hardware_decoding",
                               "Takes effect on the next file", self._hw_changed))
@@ -656,6 +659,12 @@ class PreferencesDialog:
     def _hw_changed(self, enabled):
         from .engine import set_hardware_decoding
         set_hardware_decoding(enabled)
+
+    def _auto_hide_changed(self, enabled):
+        act = self.win.lookup_action("auto-hide-controls")
+        if act is not None:
+            act.set_state(GLib.Variant.new_boolean(enabled))
+        self.win._set_auto_hide_controls(enabled)
 
     def _font_changed(self, btn, _p):
         desc = btn.get_font_desc()

@@ -34,8 +34,11 @@ toolbarview > .bottom-bar {{ margin: 0; border-radius: 0; border: none; box-shad
    roomy padding and button sizes are in style.css for every look) */
 .controls.dock {{ margin: 10px 12px 14px; border-radius: 22px; border: {L_RIM};
   box-shadow: {L_EDGE}, 0 14px 30px -14px rgba(0,0,0,0.65); }}
-/* fullscreen: no black strip under the dock, the video runs to the edge */
-toolbarview.fs > .bottom-bar {{ background-color: transparent; }}
+/* fullscreen or overlay-controls: no black strip under the dock, the video runs to the edge */
+toolbarview.fs > .bottom-bar, toolbarview.overlay-controls > .bottom-bar {{ background-color: transparent; }}
+.controls.dock.overlay-controls {{ background-color: rgba(30,26,60,0.44);
+  background-image: linear-gradient(to bottom, rgba(255,255,255,0.16), rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.0) 75%);
+  border: {L_RIM}; box-shadow: {L_EDGE}, 0 14px 30px -14px rgba(0,0,0,0.55); }}
 .controls.fs {{ {L_GLASS} margin: 0 14px 14px; border-radius: 18px; border: {L_RIM};
   box-shadow: {L_EDGE}, 0 16px 34px -14px rgba(0,0,0,0.65); }}
 .controls .time {{ color: #aaa7c8; }}
@@ -88,6 +91,13 @@ def colourful_css(dark, t):
     # the dock sits on the video's black: light glass needs more white to stay light
     dock = "" if dark else ("background-color: rgba(255,255,255,0.90); background-image: linear-gradient("
                             "to bottom, rgba(255,255,255,0.95), rgba(255,255,255,0.78) 60%);")
+    overlay_dock = (
+        "background-color: rgba(26,22,52,0.48); background-image: linear-gradient("
+        "to bottom, rgba(255,255,255,0.12), rgba(255,255,255,0.02) 60%);"
+        if dark else
+        "background-color: rgba(255,255,255,0.48); background-image: linear-gradient("
+        "to bottom, rgba(255,255,255,0.66), rgba(255,255,255,0.32) 60%);"
+    )
     gloss = "linear-gradient(to bottom, rgba(255,255,255,0.30), rgba(255,255,255,0.0) 60%)"
     return f"""
 :root {{ --accent-bg-color: {c2}; --accent-color: {t["accent_text"]}; --accent-fg-color: #ffffff; }}
@@ -102,8 +112,9 @@ headerbar .title, headerbar label.title, headerbar button {{ color: {text}; }}
 .controls {{ {bar} border-top: 1px solid {rim}; box-shadow: inset 0 1px {edge}; }}
 .controls.dock {{ margin: 10px 12px 14px; border-radius: 22px; border: 1px solid {rim};
   box-shadow: inset 0 1px {edge}, 0 14px 30px -14px {shadow}; {dock} }}
-/* fullscreen: no black strip under the dock, the video runs to the edge */
-toolbarview.fs > .bottom-bar {{ background-color: transparent; }}
+/* fullscreen or overlay-controls: no black strip under the dock, the video runs to the edge */
+toolbarview.fs > .bottom-bar, toolbarview.overlay-controls > .bottom-bar {{ background-color: transparent; }}
+.controls.dock.overlay-controls {{ {overlay_dock} }}
 .controls.fs {{ {bar} margin: 0 14px 14px; border-radius: 18px; border: 1px solid {rim};
   box-shadow: inset 0 1px {edge}, 0 14px 30px -14px {shadow}; }}
 .controls button.ctl, .controls.fs button.ctl {{ color: {text}; }}
@@ -182,8 +193,10 @@ def preset_css(spec):
     if style == "GEL" and not soft:
         shadow = "inset 0 1px rgba(255,255,255,0.30), inset 0 -1px rgba(0,0,0,0.30), " + shadow
     glass = f"{bg} background-image: {img};"
+    obg = "background-color: rgba(%d,%d,%d,%.2f);" % (*base, min(0.55, a))
     return f"""
 .controls.dock, .controls.fs {{ {glass} border: {rim}; box-shadow: {shadow}; }}
+.controls.dock.overlay-controls {{ {obg} background-image: {img}; border: {rim}; box-shadow: {shadow}; }}
 headerbar, headerbar.fs {{ {glass} box-shadow: inset 0 -1px rgba(255,255,255,0.08); }}
 .playlist-panel {{ {glass} border-left: {rim}; }}
 .osd {{ {glass} border: {rim}; border-radius: 14px; }}

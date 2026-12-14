@@ -291,8 +291,41 @@ def v17_checks(win):
         win.view.set_reveal_bottom_bars(True)
         win.set_cursor(None)
     win._arrange_controls(False)
+    win._sync_controls_overlay()
     check("window layout restored", win.extras.get_parent() is win.header_extras
           and not win.controls.has_css_class("fs"))
+
+    # Windowed auto-hide overlay controls: on by default for video, can be turned off.
+    check("windowed overlay controls active by default",
+          win.settings["auto_hide_controls"]
+          and win.view.get_extend_content_to_bottom_edge()
+          and win.controls.has_css_class("overlay-controls")
+          and win.view.has_css_class("overlay-controls"))
+    win._controls_hovered = True
+    win._autohide()
+    check("windowed controls stay shown while hovered",
+          win.view.get_reveal_bottom_bars() and win._hide_timeout)
+    win._controls_hovered = False
+    win._autohide()
+    check("windowed bottom bar auto-hides while top bar stays",
+          not win.view.get_reveal_bottom_bars() and win.view.get_reveal_top_bars())
+    win.activate_action("win.auto-hide-controls", None)
+    pump(0.2)
+    check("turning off auto-hide restores docked bar",
+          not win.settings["auto_hide_controls"]
+          and not win.view.get_extend_content_to_bottom_edge()
+          and not win.controls.has_css_class("overlay-controls")
+          and win.view.get_reveal_bottom_bars())
+    win._autohide()
+    check("docked bar does not auto-hide when disabled", win.view.get_reveal_bottom_bars())
+    win.activate_action("win.auto-hide-controls", None)
+    pump(0.2)
+    check("turning on auto-hide re-enables overlay bar",
+          win.settings["auto_hide_controls"]
+          and win.view.get_extend_content_to_bottom_edge()
+          and win.controls.has_css_class("overlay-controls"))
+    win._cancel_autohide()
+    win.view.set_reveal_bottom_bars(True)
 
     win.activate_action("win.clock", GLib.Variant.new_string("always"))
     pump(1.2)
