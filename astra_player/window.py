@@ -576,6 +576,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         sec = Gio.Menu()
         sec.append("Preferences", "win.preferences")
         sec.append("Keyboard shortcuts", "win.shortcuts")
+        sec.append("What’s new", "app.whats-new")
         sec.append("About Astra Player", "app.about")
         sec.append("Quit", "app.quit")
         self.main_menu.append_section(None, sec)

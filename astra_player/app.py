@@ -49,7 +49,7 @@ class AstraApp(Adw.Application):
             Gtk.IconTheme.get_for_display(display).add_search_path(str(icons))
         Gtk.Window.set_default_icon_name(APP_ID)
 
-        for name, cb in (("about", self._about), ("quit", lambda *_: self._quit())):
+        for name, cb in (("about", self._about), ("whats-new", self._whats_new), ("quit", lambda *_: self._quit())):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
             self.add_action(act)
@@ -67,10 +67,12 @@ class AstraApp(Adw.Application):
 
     def do_activate(self):
         self._ensure_window().present()
+        self._maybe_whats_new()
 
     def do_open(self, files, n_files, hint):
         win = self._ensure_window()
         win.present()
+        self._maybe_whats_new()
         win.open_uris([f.get_uri() for f in files])
 
     def emit_player_changed(self):
@@ -81,6 +83,19 @@ class AstraApp(Adw.Application):
         if self.window is not None:
             self.window.close()
         self.quit()
+
+    def _maybe_whats_new(self):
+        if self.settings["whats_new_seen"] != __version__:
+            import time
+            self.settings["whats_new_seen"] = __version__
+            self.settings["whats_new_since"] = time.time()
+            self.settings.save()
+            GLib.idle_add(self._whats_new)
+
+    def _whats_new(self, *_args):
+        from .whats_new import show
+        show(self.window, self.settings["whats_new_since"])
+        return False
 
     def _about(self, *_args):
         about = Adw.AboutDialog(

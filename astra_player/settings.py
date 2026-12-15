@@ -12,6 +12,8 @@ SETTINGS_FILE = CONFIG_DIR / "settings.json"
 RESUME_FILE = CONFIG_DIR / "resume.json"
 
 DEFAULTS = {
+    "whats_new_seen": "",
+    "whats_new_since": 0.0,
     "volume": 1.0,
     "muted": False,
     "last_dir": str(Path.home()),

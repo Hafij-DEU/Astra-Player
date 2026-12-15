@@ -4,6 +4,13 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$ROOT/astra_player/__init__.py")
+python3 - "$ROOT/astra_player/changelog.json" "$VERSION" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    releases = json.load(source)
+if not releases or releases[0].get("version") != sys.argv[2]:
+    raise SystemExit("Add the current version to astra_player/changelog.json before building.")
+PY
 PKG=astra-player
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
