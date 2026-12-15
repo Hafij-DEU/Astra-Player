@@ -12,6 +12,7 @@ SETTINGS_FILE = CONFIG_DIR / "settings.json"
 RESUME_FILE = CONFIG_DIR / "resume.json"
 
 DEFAULTS = {
+    "interface_language": "",
     "whats_new_seen": "",
     "whats_new_since": 0.0,
     "volume": 1.0,

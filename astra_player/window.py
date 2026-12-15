@@ -11,6 +11,8 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
+from .i18n import tr
+
 from . import dialogs, export, whisper, youtube
 from .engine import FLIP_METHODS, Engine, discover
 from .library import Library, make_item
@@ -193,12 +195,12 @@ class PlayerWindow(Adw.ApplicationWindow):
     def _build_ui(self):
         self.title_widget = Adw.WindowTitle(title="Astra Player", subtitle="")
         header = Adw.HeaderBar(title_widget=self.title_widget)
-        open_btn = Adw.SplitButton(icon_name="document-open-symbolic", tooltip_text="Open files (Ctrl+O)",
+        open_btn = Adw.SplitButton(icon_name="document-open-symbolic", tooltip_text=tr("Open files (Ctrl+O)"),
                                    menu_model=self.open_menu)
         open_btn.set_action_name("win.open")
         header.pack_start(open_btn)
         menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self.main_menu,
-                                  tooltip_text="Menu", primary=True)
+                                  tooltip_text=tr("Menu"), primary=True)
         header.pack_end(menu_btn)
 
         # Video area ---------------------------------------------------------
@@ -212,7 +214,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         idle.append(Gtk.Image(icon_name="io.github.hafij.AstraPlayer", pixel_size=128,
                               css_classes=["idle-logo"]))
         idle.append(Gtk.Label(label="Astra Player", css_classes=["idle-title"]))
-        idle.append(Gtk.Label(label="Drop media here, or press Ctrl+O to open files",
+        idle.append(Gtk.Label(label=tr("Drop media here, or press Ctrl+O to open files"),
                               css_classes=["idle-hint"]))
 
         audio = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
@@ -247,18 +249,18 @@ class PlayerWindow(Adw.ApplicationWindow):
                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.playlist_count = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1, hexpand=True)
         phead = Gtk.Box(spacing=6, margin_start=10, margin_end=10, margin_top=8, margin_bottom=6)
-        phead.append(Gtk.Label(label="Playlist", css_classes=["heading"], xalign=0))
+        phead.append(Gtk.Label(label=tr("Playlist"), css_classes=["heading"], xalign=0))
         phead.append(self.playlist_count)
         ptools = Gtk.Box(spacing=2, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
         for icon, tip, action in (
-                ("list-add-symbolic", "Add files", "win.playlist-add"),
-                ("folder-new-symbolic", "Add folder", "win.playlist-add-folder"),
-                ("list-remove-symbolic", "Remove selected", "win.playlist-remove"),
-                ("edit-clear-all-symbolic", "Clear", "win.playlist-clear"),
-                ("view-sort-ascending-symbolic", "Sort by name", "win.playlist-sort"),
-                ("document-save-symbolic", "Export as M3U file", "win.playlist-save"),
-                ("bookmark-new-symbolic", "Save queue to a saved playlist", "win.save-queue"),
-                ("view-list-bullet-symbolic", "Saved playlists (Ctrl+B)", "win.library")):
+                ("list-add-symbolic", tr("Add files"), "win.playlist-add"),
+                ("folder-new-symbolic", tr("Add folder"), "win.playlist-add-folder"),
+                ("list-remove-symbolic", tr("Remove selected"), "win.playlist-remove"),
+                ("edit-clear-all-symbolic", tr("Clear"), "win.playlist-clear"),
+                ("view-sort-ascending-symbolic", tr("Sort by name"), "win.playlist-sort"),
+                ("document-save-symbolic", tr("Export as M3U file"), "win.playlist-save"),
+                ("bookmark-new-symbolic", tr("Save queue to a saved playlist"), "win.save-queue"),
+                ("view-list-bullet-symbolic", tr("Saved playlists (Ctrl+B)"), "win.library")):
             b = Gtk.Button(icon_name=icon, tooltip_text=tip, action_name=action,
                            css_classes=["flat"], focus_on_click=False)
             ptools.append(b)
@@ -308,34 +310,34 @@ class PlayerWindow(Adw.ApplicationWindow):
                                   css_classes=["flat", "ctl"], focus_on_click=False,
                                   direction=Gtk.ArrowType.UP)
 
-        self.play_btn = btn("media-playback-start-symbolic", "Play / pause (Space)", "win.toggle")
+        self.play_btn = btn("media-playback-start-symbolic", tr("Play / pause (Space)"), "win.toggle")
         self.play_btn.add_css_class("play")
         self.transport = Gtk.Box(spacing=4, css_classes=["transport"])
-        for w in (btn("astra-back10-symbolic", "Back 10 s", "win.back10"),
-                  btn("media-skip-backward-symbolic", "Previous (Page Up)", "win.previous"),
+        for w in (btn("astra-back10-symbolic", tr("Back 10 s"), "win.back10"),
+                  btn("media-skip-backward-symbolic", tr("Previous (Page Up)"), "win.previous"),
                   self.play_btn,
-                  btn("media-skip-forward-symbolic", "Next (Page Down)", "win.next"),
-                  btn("astra-fwd10-symbolic", "Forward 10 s", "win.fwd10")):
+                  btn("media-skip-forward-symbolic", tr("Next (Page Down)"), "win.next"),
+                  btn("astra-fwd10-symbolic", tr("Forward 10 s"), "win.fwd10")):
             self.transport.append(w)
 
-        self.repeat_btn = btn("media-playlist-repeat-symbolic", "Repeat (Ctrl+L)", "win.repeat-cycle")
-        self.record_btn = btn("media-record-symbolic", "Record a portion (Ctrl+R)", "win.record")
+        self.repeat_btn = btn("media-playlist-repeat-symbolic", tr("Repeat (Ctrl+L)"), "win.repeat-cycle")
+        self.record_btn = btn("media-record-symbolic", tr("Record a portion (Ctrl+R)"), "win.record")
         # The less used options live in the header (menus open downwards).
         self.extras = Gtk.Box(spacing=2)
-        for w in (btn("document-open-symbolic", "Open files (Ctrl+O)", "win.open"),
-                  btn("folder-videos-symbolic", "Play a folder (Ctrl+F)", "win.open-folder"),
+        for w in (btn("document-open-symbolic", tr("Open files (Ctrl+O)"), "win.open"),
+                  btn("folder-videos-symbolic", tr("Play a folder (Ctrl+F)"), "win.open-folder"),
                   self.record_btn,
-                  menu_btn("audio-x-generic-symbolic", "Audio", self.audio_menu),
-                  menu_btn("applications-graphics-symbolic", "Video & filters", self.video_menu)):
+                  menu_btn("audio-x-generic-symbolic", tr("Audio"), self.audio_menu),
+                  menu_btn("applications-graphics-symbolic", tr("Video & filters"), self.video_menu)):
             if isinstance(w, Gtk.MenuButton):
                 w.set_direction(Gtk.ArrowType.DOWN)
             self.extras.append(w)
 
         self.info_label = Gtk.Label(css_classes=["badge-info"], ellipsize=3, max_width_chars=28)
         self.start_box = Gtk.Box(spacing=2)
-        self.start_box.append(btn("media-playback-stop-symbolic", "Stop (F4)", "win.stop"))
+        self.start_box.append(btn("media-playback-stop-symbolic", tr("Stop (F4)"), "win.stop"))
         # The most used options stay on the dock: subtitles, speed, playlist, repeat, PiP.
-        self.speed_btn = Gtk.MenuButton(tooltip_text="Speed (C / X / Z)", menu_model=self.speed_menu,
+        self.speed_btn = Gtk.MenuButton(tooltip_text=tr("Speed (C / X / Z)"), menu_model=self.speed_menu,
                                         direction=Gtk.ArrowType.UP, always_show_arrow=False,
                                         css_classes=["flat", "ctl", "speed-chip"], focus_on_click=False)
         self.speed_label = Gtk.Label(label="1×", css_classes=["numeric"])
@@ -343,17 +345,17 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.quick = Gtk.Box(spacing=2, css_classes=["quick"])
         self.quick.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["quick-sep"],
                                         margin_start=4, margin_end=4, margin_top=8, margin_bottom=8))
-        self.subs_btn = menu_btn("media-view-subtitles-symbolic", "Subtitles", self.subtitle_menu)
+        self.subs_btn = menu_btn("media-view-subtitles-symbolic", tr("Subtitles"), self.subtitle_menu)
         for w in (self.subs_btn,
                   self.speed_btn,
-                  btn("view-list-symbolic", "Playlist (F6)", "win.show-playlist"),
+                  btn("view-list-symbolic", tr("Playlist (F6)"), "win.show-playlist"),
                   self.repeat_btn,
-                  btn("astra-pip-symbolic", "Picture in picture (Ctrl+P)", "win.pip")):
+                  btn("astra-pip-symbolic", tr("Picture in picture (Ctrl+P)"), "win.pip")):
             self.quick.append(w)
         self.start_box.append(self.quick)
         self.start_box.append(self.info_label)
 
-        self.mute_btn = btn("audio-volume-high-symbolic", "Mute (M)", "win.mute")
+        self.mute_btn = btn("audio-volume-high-symbolic", tr("Mute (M)"), "win.mute")
         self.volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 200, 1)
         self.volume.set_draw_value(False)
         self.volume.set_size_request(110, -1)
@@ -362,7 +364,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.volume.set_value(self.engine.volume * 100)
         self.volume.connect("value-changed", self._on_volume_scale)
         self.vol_label = Gtk.Label(css_classes=["time", "numeric"], width_chars=4)
-        self.fs_btn = btn("view-fullscreen-symbolic", "Fullscreen (Enter)", "win.fullscreen")
+        self.fs_btn = btn("view-fullscreen-symbolic", tr("Fullscreen (Enter)"), "win.fullscreen")
         end_box = Gtk.Box(spacing=2)
         for w in (self.mute_btn, self.volume, self.vol_label, self.fs_btn):
             end_box.append(w)
@@ -416,114 +418,114 @@ class PlayerWindow(Adw.ApplicationWindow):
 
         self.recent_menu = Gio.Menu()
         self.open_menu = Gio.Menu()
-        self.open_menu.append("Open files…", "win.open")
-        self.open_menu.append("Open folder…", "win.open-folder")
-        self.open_menu.append("Open URL…", "win.open-url")
-        self.open_menu.append("Search YouTube…", "win.youtube-search")
-        self.open_menu.append("Play from clipboard", "win.paste")
-        self.open_menu.append("Saved playlists…", "win.library")
-        self.open_menu.append_submenu("Recent", self.recent_menu)
+        self.open_menu.append(tr("Open files…"), "win.open")
+        self.open_menu.append(tr("Open folder…"), "win.open-folder")
+        self.open_menu.append(tr("Open URL…"), "win.open-url")
+        self.open_menu.append(tr("Search YouTube…"), "win.youtube-search")
+        self.open_menu.append(tr("Play from clipboard"), "win.paste")
+        self.open_menu.append(tr("Saved playlists…"), "win.library")
+        self.open_menu.append_submenu(tr("Recent"), self.recent_menu)
 
         speed = self.speed_menu = Gio.Menu()
         for s in SPEEDS:
             speed.append_item(item(f"{s:g}×", "win.speed", GLib.Variant.new_double(s)))
         loop = Gio.Menu()
-        for key, label in (("none", "Play once"), ("one", "Repeat file"), ("playlist", "Repeat playlist")):
+        for key, label in (("none", tr("Play once")), ("one", tr("Repeat file")), ("playlist", tr("Repeat playlist"))):
             loop.append_item(item(label, "win.loop", GLib.Variant.new_string(key)))
         ab = Gio.Menu()
-        ab.append("Set A point", "win.ab-a")
-        ab.append("Set B point", "win.ab-b")
-        ab.append("Clear A-B repeat", "win.ab-clear")
+        ab.append(tr("Set A point"), "win.ab-a")
+        ab.append(tr("Set B point"), "win.ab-b")
+        ab.append(tr("Clear A-B repeat"), "win.ab-clear")
         frames = Gio.Menu()
-        frames.append("Next frame", "win.frame-next")
-        frames.append("Previous frame", "win.frame-prev")
+        frames.append(tr("Next frame"), "win.frame-next")
+        frames.append(tr("Previous frame"), "win.frame-prev")
         self.chapter_menu = Gio.Menu()
         self.playback_menu = Gio.Menu()
         sec = Gio.Menu()
-        sec.append("Play / Pause", "win.toggle")
-        sec.append("Stop", "win.stop")
-        sec.append("Previous file", "win.previous")
-        sec.append("Next file", "win.next")
+        sec.append(tr("Play / Pause"), "win.toggle")
+        sec.append(tr("Stop"), "win.stop")
+        sec.append(tr("Previous file"), "win.previous")
+        sec.append(tr("Next file"), "win.next")
         self.playback_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append_submenu("Speed", speed)
-        sec.append_submenu("Repeat", loop)
-        sec.append("Shuffle", "win.shuffle")
-        sec.append_submenu("A-B repeat", ab)
-        sec.append_submenu("Frame step", frames)
-        sec.append_submenu("Chapters", self.chapter_menu)
+        sec.append_submenu(tr("Speed"), speed)
+        sec.append_submenu(tr("Repeat"), loop)
+        sec.append(tr("Shuffle"), "win.shuffle")
+        sec.append_submenu(tr("A-B repeat"), ab)
+        sec.append_submenu(tr("Frame step"), frames)
+        sec.append_submenu(tr("Chapters"), self.chapter_menu)
         self.playback_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Save this video / stream…", "win.save-video")
-        sec.append("Start / stop recording", "win.record")
-        sec.append("Save A-B segment…", "win.export-ab")
-        sec.append("Cancel saving", "win.export-cancel")
+        sec.append(tr("Save this video / stream…"), "win.save-video")
+        sec.append(tr("Start / stop recording"), "win.record")
+        sec.append(tr("Save A-B segment…"), "win.export-ab")
+        sec.append(tr("Cancel saving"), "win.export-cancel")
         self.playback_menu.append_section(None, sec)
 
         self.audio_tracks = Gio.Menu()
         self.audio_menu = Gio.Menu()
-        self.audio_menu.append_section("Audio track", self.audio_tracks)
+        self.audio_menu.append_section(tr("Audio track"), self.audio_tracks)
         sec = Gio.Menu()
-        sec.append("Equalizer…", "win.equalizer")
-        sec.append("Visualization for music", "win.visualization")
-        sec.append("Mute", "win.mute")
+        sec.append(tr("Equalizer…"), "win.equalizer")
+        sec.append(tr("Visualization for music"), "win.visualization")
+        sec.append(tr("Mute"), "win.mute")
         self.audio_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Audio delay +50 ms", "win.audio-later")
-        sec.append("Audio delay −50 ms", "win.audio-earlier")
-        sec.append("Reset audio delay", "win.audio-reset")
+        sec.append(tr("Audio delay +50 ms"), "win.audio-later")
+        sec.append(tr("Audio delay −50 ms"), "win.audio-earlier")
+        sec.append(tr("Reset audio delay"), "win.audio-reset")
         self.audio_menu.append_section(None, sec)
 
         self.sub_tracks = Gio.Menu()
         self.subtitle_menu = Gio.Menu()
-        self.subtitle_menu.append_section("Subtitle track", self.sub_tracks)
+        self.subtitle_menu.append_section(tr("Subtitle track"), self.sub_tracks)
         self.folder_subs = Gio.Menu()
-        self.subtitle_menu.append_section("Subtitle files in this folder", self.folder_subs)
+        self.subtitle_menu.append_section(tr("Subtitle files in this folder"), self.folder_subs)
         sec = Gio.Menu()
-        sec.append("Load subtitle file…", "win.load-subtitle")
-        sec.append("Show subtitles", "win.subs-visible")
+        sec.append(tr("Load subtitle file…"), "win.load-subtitle")
+        sec.append(tr("Show subtitles"), "win.subs-visible")
         self.sub2_files = Gio.Menu()
         sub2 = Gio.Menu()
         sub2.append_section(None, self.sub2_files)
         s2 = Gio.Menu()
-        s2.append("Load second subtitle…", "win.sub2-load")
-        s2.append("Turn off second subtitle", "win.sub2-off")
+        s2.append(tr("Load second subtitle…"), "win.sub2-load")
+        s2.append(tr("Turn off second subtitle"), "win.sub2-off")
         sub2.append_section(None, s2)
         s2 = Gio.Menu()
-        s2.append_item(item("Show at the top", "win.sub2-pos", GLib.Variant.new_string("top")))
-        s2.append_item(item("Show above the first", "win.sub2-pos", GLib.Variant.new_string("bottom")))
-        s2.append("Delay +0.5 s", "win.sub2-later")
-        s2.append("Delay −0.5 s", "win.sub2-earlier")
+        s2.append_item(item(tr("Show at the top"), "win.sub2-pos", GLib.Variant.new_string("top")))
+        s2.append_item(item(tr("Show above the first"), "win.sub2-pos", GLib.Variant.new_string("bottom")))
+        s2.append(tr("Delay +0.5 s"), "win.sub2-later")
+        s2.append(tr("Delay −0.5 s"), "win.sub2-earlier")
         sub2.append_section(None, s2)
-        sec.append_submenu("Second subtitle (two at once)", sub2)
+        sec.append_submenu(tr("Second subtitle (two at once)"), sub2)
         style = Gio.Menu()
         s3 = Gio.Menu()
-        s3.append_item(item("Modern (box)", "win.sub-style", GLib.Variant.new_string("modern")))
-        s3.append_item(item("Classic (outline)", "win.sub-style", GLib.Variant.new_string("classic")))
+        s3.append_item(item(tr("Modern (box)"), "win.sub-style", GLib.Variant.new_string("modern")))
+        s3.append_item(item(tr("Classic (outline)"), "win.sub-style", GLib.Variant.new_string("classic")))
         style.append_section(None, s3)
         s3 = Gio.Menu()
-        for label, key in (("White", "white"), ("Yellow", "yellow"), ("Cyan", "cyan")):
+        for label, key in ((tr("White"), "white"), (tr("Yellow"), "yellow"), (tr("Cyan"), "cyan")):
             s3.append_item(item(label, "win.sub-color", GLib.Variant.new_string(key)))
         style.append_section(None, s3)
         s3 = Gio.Menu()
-        for label, size in (("Small", 18), ("Medium", 24), ("Large", 32), ("Huge", 42)):
+        for label, size in ((tr("Small"), 18), (tr("Medium"), 24), (tr("Large"), 32), (tr("Huge"), 42)):
             s3.append_item(item(label, "win.sub-size", GLib.Variant.new_int32(size)))
         style.append_section(None, s3)
         s3 = Gio.Menu()
-        s3.append("Move up (Alt+Up)", "win.sub-up")
-        s3.append("Move down (Alt+Down)", "win.sub-down")
-        s3.append("Reset position", "win.sub-pos-reset")
+        s3.append(tr("Move up (Alt+Up)"), "win.sub-up")
+        s3.append(tr("Move down (Alt+Down)"), "win.sub-down")
+        s3.append(tr("Reset position"), "win.sub-pos-reset")
         style.append_section(None, s3)
-        sec.append_submenu("Style and position", style)
+        sec.append_submenu(tr("Style and position"), style)
         self.subtitle_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Generate subtitles (Whisper)…", "win.whisper-generate")
-        sec.append("Cancel subtitle generation", "win.whisper-cancel")
+        sec.append(tr("Generate subtitles (Whisper)…"), "win.whisper-generate")
+        sec.append(tr("Cancel subtitle generation"), "win.whisper-cancel")
         self.subtitle_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Delay +0.5 s (later)", "win.sub-later")
-        sec.append("Delay −0.5 s (earlier)", "win.sub-earlier")
-        sec.append("Reset delay", "win.sub-reset")
+        sec.append(tr("Delay +0.5 s (later)"), "win.sub-later")
+        sec.append(tr("Delay −0.5 s (earlier)"), "win.sub-earlier")
+        sec.append(tr("Reset delay"), "win.sub-reset")
         self.subtitle_menu.append_section(None, sec)
 
         aspect = Gio.Menu()
@@ -533,52 +535,52 @@ class PlayerWindow(Adw.ApplicationWindow):
         for label, key in FLIP_METHODS:
             flip.append_item(item(label, "win.flip", GLib.Variant.new_string(key)))
         shaders = Gio.Menu()
-        shaders.append_item(item("None", "win.shader", GLib.Variant.new_string("none")))
+        shaders.append_item(item(tr("None"), "win.shader", GLib.Variant.new_string("none")))
         for name in SHADERS:
             shaders.append_item(item(name, "win.shader", GLib.Variant.new_string(name)))
         self.video_menu = Gio.Menu()
         sec = Gio.Menu()
-        sec.append_submenu("Aspect ratio", aspect)
-        sec.append_submenu("Rotate / flip", flip)
-        sec.append_submenu("Pixel shaders", shaders)
+        sec.append_submenu(tr("Aspect ratio"), aspect)
+        sec.append_submenu(tr("Rotate / flip"), flip)
+        sec.append_submenu(tr("Pixel shaders"), shaders)
         self.video_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Adjust colors…", "win.colors")
-        sec.append("Reset colors", "win.colors-reset")
-        sec.append("Save screenshot", "win.screenshot")
+        sec.append(tr("Adjust colors…"), "win.colors")
+        sec.append(tr("Reset colors"), "win.colors-reset")
+        sec.append(tr("Save screenshot"), "win.screenshot")
         self.video_menu.append_section(None, sec)
 
         self.main_menu = Gio.Menu()
         sec = Gio.Menu()
-        sec.append_submenu("Open", self.open_menu)
-        sec.append_submenu("Playback", self.playback_menu)
-        sec.append_submenu("Video", self.video_menu)
-        sec.append_submenu("Audio", self.audio_menu)
-        sec.append_submenu("Subtitles", self.subtitle_menu)
+        sec.append_submenu(tr("Open"), self.open_menu)
+        sec.append_submenu(tr("Playback"), self.playback_menu)
+        sec.append_submenu(tr("Video"), self.video_menu)
+        sec.append_submenu(tr("Audio"), self.audio_menu)
+        sec.append_submenu(tr("Subtitles"), self.subtitle_menu)
         self.main_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Playlist", "win.show-playlist")
-        sec.append("Saved playlists", "win.library")
-        sec.append("Fullscreen", "win.fullscreen")
-        sec.append("Auto-hide controls", "win.auto-hide-controls")
-        sec.append("Picture in picture", "win.pip")
+        sec.append(tr("Playlist"), "win.show-playlist")
+        sec.append(tr("Saved playlists"), "win.library")
+        sec.append(tr("Fullscreen"), "win.fullscreen")
+        sec.append(tr("Auto-hide controls"), "win.auto-hide-controls")
+        sec.append(tr("Picture in picture"), "win.pip")
         clock = Gio.Menu()
-        for key, label in (("fullscreen", "In fullscreen"), ("always", "Always"), ("off", "Off")):
+        for key, label in (("fullscreen", tr("In fullscreen")), ("always", tr("Always")), ("off", tr("Off"))):
             clock.append_item(item(label, "win.clock", GLib.Variant.new_string(key)))
-        sec.append_submenu("Clock", clock)
-        sec.append("Media info", "win.media-info")
+        sec.append_submenu(tr("Clock"), clock)
+        sec.append(tr("Media info"), "win.media-info")
         look = Gio.Menu()
         from .look import AstraLook
         for key, label in AstraLook.CHOICES:
-            look.append_item(item(label, "win.look", GLib.Variant.new_string(key)))
-        sec.append_submenu("Look", look)
+            look.append_item(item(tr(label), "win.look", GLib.Variant.new_string(key)))
+        sec.append_submenu(tr("Look"), look)
         self.main_menu.append_section(None, sec)
         sec = Gio.Menu()
-        sec.append("Preferences", "win.preferences")
-        sec.append("Keyboard shortcuts", "win.shortcuts")
-        sec.append("What’s new", "app.whats-new")
-        sec.append("About Astra Player", "app.about")
-        sec.append("Quit", "app.quit")
+        sec.append(tr("Preferences"), "win.preferences")
+        sec.append(tr("Keyboard shortcuts"), "win.shortcuts")
+        sec.append(tr("What’s new"), "app.whats-new")
+        sec.append(tr("About Astra Player"), "app.about")
+        sec.append(tr("Quit"), "app.quit")
         self.main_menu.append_section(None, sec)
 
     def _refresh_recent(self):
@@ -588,9 +590,9 @@ class PlayerWindow(Adw.ApplicationWindow):
             it.set_action_and_target_value("win.open-recent", GLib.Variant.new_string(uri))
             self.recent_menu.append_item(it)
         if not self.settings["recent"]:
-            self.recent_menu.append("(empty)", "win.noop")
+            self.recent_menu.append(tr("(empty)"), "win.noop")
         else:
-            self.recent_menu.append("Clear recent", "win.clear-recent")
+            self.recent_menu.append(tr("Clear recent"), "win.clear-recent")
 
     def _refresh_tracks(self):
         self.audio_tracks.remove_all()
@@ -616,7 +618,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             it.set_action_and_target_value("win.chapter", GLib.Variant.new_double(start))
             self.chapter_menu.append_item(it)
         if not self.engine.chapters:
-            self.chapter_menu.append("(none)", "win.noop")
+            self.chapter_menu.append(tr("(none)"), "win.noop")
         self._update_marks()
 
     # ============================================================== actions
@@ -768,7 +770,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     def _act_shader(self, action, param):
         name = param.get_string()
         if not self.engine.set_shader(SHADERS.get(name)):
-            self.toast("Pixel shaders need OpenGL, which is not available here")
+            self.toast(tr("Pixel shaders need OpenGL, which is not available here"))
             return
         action.set_state(param)
         self.shader_name = name
@@ -1002,7 +1004,7 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def open_files_dialog(self, append=False):
         filters, default = media_filter()
-        fd = Gtk.FileDialog(title="Add to playlist" if append else "Open media", filters=filters,
+        fd = Gtk.FileDialog(title=tr("Add to playlist") if append else tr("Open media"), filters=filters,
                             default_filter=default)
         fd.set_initial_folder(Gio.File.new_for_path(self.settings["last_dir"]))
 
@@ -1021,7 +1023,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         fd.open_multiple(self, None, done)
 
     def open_folder_dialog(self, append=False):
-        fd = Gtk.FileDialog(title="Open folder")
+        fd = Gtk.FileDialog(title=tr("Open folder"))
         fd.set_initial_folder(Gio.File.new_for_path(self.settings["last_dir"]))
 
         def done(d, res):
@@ -1043,7 +1045,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             if text and text.strip():
                 self.open_uris([to_uri(text.strip().splitlines()[0])])
             else:
-                self.toast("Clipboard has no path or URL")
+                self.toast(tr("Clipboard has no path or URL"))
 
         self.get_clipboard().read_text_async(None, got)
 
@@ -1064,7 +1066,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     def open_uris(self, uris, append=False, expand_folder=True, titles=None, start_index=0):
         uris = expand(uris)
         if not uris:
-            self.toast("No playable media found")
+            self.toast(tr("No playable media found"))
             return
         if append:
             first = self.playlist.add(uris, titles)
@@ -1101,7 +1103,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self._refresh_playlist()
         self.title_widget.set_title(entry.title)
         self.title_widget.set_subtitle(f"{idx + 1} / {len(self.playlist)}")
-        self.set_title(f"{entry.title} - Astra Player")
+        self.set_title(tr('{0} - Astra Player').format(str(entry.title)))
         self.audio_title.set_label(entry.title)
         self.audio_sub.set_label("")
         self.engine.subtitle_delay = 0
@@ -1152,7 +1154,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                     self.title_widget.set_title(title)
                     self._refresh_playlist()
                 if err:
-                    self.toast(f"yt-dlp: {err.splitlines()[-1]}")
+                    self.toast(tr('yt-dlp: {0}').format(str(err.splitlines()[-1])))
                 if audio:
                     self.engine.load(direct, audio, start, external_audio=True)
                 else:
@@ -1182,7 +1184,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         if entry is None:
             return
         if self.engine.external_audio:
-            self.toast("Subtitle files cannot be added to this online video")
+            self.toast(tr("Subtitle files cannot be added to this online video"))
             return
         entry.suburi = suburi
         self.engine.reload(suburi)
@@ -1190,10 +1192,10 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def load_subtitle_dialog(self, second=False):
         if not self.engine.uri:
-            self.toast("Open a video first")
+            self.toast(tr("Open a video first"))
             return
         filters, default = subtitle_filter()
-        fd = Gtk.FileDialog(title="Load second subtitle" if second else "Load subtitle",
+        fd = Gtk.FileDialog(title=tr("Load second subtitle") if second else tr("Load subtitle"),
                             filters=filters, default_filter=default)
         path = uri_to_path(self.engine.uri)
         if path:
@@ -1216,12 +1218,12 @@ class PlayerWindow(Adw.ApplicationWindow):
     def generate_subtitles(self):
         """Subtitles > Generate subtitles (Whisper): transcribe the current file offline."""
         if self._whisper_thread is not None:
-            self.toast("Subtitles are already being generated")
+            self.toast(tr("Subtitles are already being generated"))
             return
         uri = self.engine.uri
         path = uri_to_path(uri) if uri else None
         if path is None or not path.is_file():
-            self.toast("Open a local video or audio file first")
+            self.toast(tr("Open a local video or audio file first"))
             return
         backend = whisper.find_backend()
         if backend is None:
@@ -1251,8 +1253,8 @@ class PlayerWindow(Adw.ApplicationWindow):
                 self.attach_subtitle(path_to_uri(result))
                 self._set_subs_visible(True, osd=False)
                 self.lookup_action("subs-visible").set_state(GLib.Variant.new_boolean(True))
-            self.toast(f"Subtitles saved as {result.name}" if result.parent == path.parent
-                       else f"Subtitles saved to {result}")
+            self.toast(tr('Subtitles saved as {0}').format(str(result.name)) if result.parent == path.parent
+                       else tr('Subtitles saved to {0}').format(str(result)))
 
         self._run_whisper_task(work, finished, "Subtitle generation")
 
@@ -1289,7 +1291,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 self.show_osd(f"{what} cancelled")
             elif error is not None:
                 self.show_osd(f"{what} failed", 3000)
-                self.toast(f"{what} failed: {error}")
+                self.toast(tr('{0} failed: {1}').format(str(what), str(error)))
             else:
                 finished(result)
             return False
@@ -1328,7 +1330,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 lbrow.add_css_class("current")
             self.listbox.append(lbrow)
         n = len(self.playlist)
-        self.playlist_count.set_label(f"{n} item{'s' if n != 1 else ''}")
+        self.playlist_count.set_label((tr('{0} item') if n == 1 else tr('{0} items')).format(n))
 
     def _playlist_remove_selected(self):
         row = self.listbox.get_selected_row()
@@ -1356,7 +1358,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     def _playlist_save(self):
         if not len(self.playlist):
             return
-        fd = Gtk.FileDialog(title="Save playlist", initial_name="playlist.m3u8")
+        fd = Gtk.FileDialog(title=tr("Save playlist"), initial_name="playlist.m3u8")
         fd.set_initial_folder(Gio.File.new_for_path(self.settings["last_dir"]))
 
         def done(d, res):
@@ -1365,7 +1367,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             except GLib.Error:
                 return
             write_playlist_file(f.get_path(), self.playlist.entries)
-            self.toast(f"Saved {f.get_basename()}")
+            self.toast(tr('Saved {0}').format(str(f.get_basename())))
 
         fd.save(self, None, done)
 
@@ -1470,7 +1472,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 (local and "internal data stream error" in low) or \
                 (local and ext_of(entry.uri) not in MEDIA_EXT | PLAYLIST_EXT):
             self.show_osd(f"Unsupported file{': ' + name if name else ''}", 4000)
-            self.toast(f"Unsupported file: {name}" if name else "Unsupported file")
+            self.toast(tr('Unsupported file: {0}').format(str(name)) if name else tr("Unsupported file"))
             self.stack.set_visible_child_name("idle")
         else:
             self.toast(message)
@@ -1707,9 +1709,9 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.show_osd("YouTube: sign-in needed", 6000)
         if self.get_visible_dialog() is not None:
             return
-        dlg = Adw.AlertDialog(heading="YouTube still wants a sign-in", body=body)
-        dlg.add_response("prefs", "Preferences")
-        dlg.add_response("close", "Close")
+        dlg = Adw.AlertDialog(heading=tr("YouTube still wants a sign-in"), body=body)
+        dlg.add_response("prefs", tr("Preferences"))
+        dlg.add_response("close", tr("Close"))
         dlg.set_default_response("close")
         dlg.set_close_response("close")
         dlg.connect("response", lambda _d, r: dialogs.PreferencesDialog(self).present()
@@ -1726,7 +1728,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                            reason="Playing and searching YouTube needs yt-dlp, which is not "
                                   "installed. ")
             return
-        toast = Adw.Toast(title="YouTube needs yt-dlp", timeout=8, button_label="Get yt-dlp")
+        toast = Adw.Toast(title=tr("YouTube needs yt-dlp"), timeout=8, button_label=tr("Get yt-dlp"))
         toast.connect("button-clicked", lambda _t: self.get_ytdlp(
             lambda ok: then() if ok else None, reason="Playing and searching YouTube needs yt-dlp. "))
         self.toasts.add_toast(toast)
@@ -1765,7 +1767,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             if err:
                 if not quiet:
                     self.show_osd("yt-dlp download failed", 3000)
-                    self.toast(f"Could not get yt-dlp: {err}")
+                    self.toast(tr('Could not get yt-dlp: {0}').format(str(err)))
             else:
                 self.settings["ytdlp_managed"] = True
                 self.settings["ytdlp_last_check"] = time.time()
@@ -1804,16 +1806,16 @@ class PlayerWindow(Adw.ApplicationWindow):
     def save_queue_to_library(self):
         items = self.queue_items()
         if not items:
-            self.toast("The play queue is empty")
+            self.toast(tr("The play queue is empty"))
             return
         from .library_dialog import choose_playlist
 
         def done(pl, _created):
             added = self.library.add_items(pl.id, items)
-            self.toast(f"Saved {added} item{'s' if added != 1 else ''} to “{pl.name}”")
+            self.toast((tr('Saved {0} item to “{1}”') if added == 1 else tr('Saved {0} items to “{1}”')).format(added, pl.name))
 
         choose_playlist(self, self.library, "My playlist", done,
-                        heading="Save queue to a playlist", body=f"{len(items)} items")
+                        heading=tr("Save queue to a playlist"), body=tr('{0} items').format(str(len(items))))
 
     def cycle_repeat(self):
         order = self.REPEAT_ORDER
@@ -1824,7 +1826,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         mode = self.settings["loop_mode"]
         icon, label = self.REPEAT_UI[mode]
         self.repeat_btn.set_icon_name(icon)
-        self.repeat_btn.set_tooltip_text(f"{label} (Ctrl+L to change)")
+        self.repeat_btn.set_tooltip_text(tr('{0} (Ctrl+L to change)').format(str(label)))
         if mode == "none":
             self.repeat_btn.remove_css_class("active-toggle")
         else:
@@ -1837,7 +1839,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             self.leave_pip()
             return
         if not self.engine.uri or not self.engine.has_video():
-            self.toast("Picture in picture needs a playing video")
+            self.toast(tr("Picture in picture needs a playing video"))
             return
         from .pip import PipWindow
         if self.is_fullscreen():
@@ -1863,7 +1865,7 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def toggle_record(self):
         if not self.engine.uri:
-            self.toast("Nothing is playing")
+            self.toast(tr("Nothing is playing"))
             return
         pos = self.engine.position()
         if pos is None:
@@ -1877,7 +1879,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             self.record_btn.remove_css_class("recording")
             end = pos
             if end - start < 0.3:
-                self.toast("Recording too short; play further before stopping")
+                self.toast(tr("Recording too short; play further before stopping"))
             else:
                 self.show_osd(f"Recorded {fmt_time(start)} – {fmt_time(end)}")
                 self.ask_export(start, end)
@@ -1886,7 +1888,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     def export_ab(self):
         a, b = self.ab
         if a is None or b is None:
-            self.toast("Set A ([) and B (]) first, or use Record (Ctrl+R)")
+            self.toast(tr("Set A ([) and B (]) first, or use Record (Ctrl+R)"))
             return
         self.ask_export(a, b)
 
@@ -1896,24 +1898,24 @@ class PlayerWindow(Adw.ApplicationWindow):
             return
         web = _needs_ytdlp(entry.uri)
         if web and not youtube.have_ytdlp():
-            self.toast("Saving web video needs yt-dlp")
+            self.toast(tr("Saving web video needs yt-dlp"))
             return
         if not export.available():
-            self.toast("Saving clips needs ffmpeg: sudo apt install ffmpeg")
+            self.toast(tr("Saving clips needs ffmpeg: sudo apt install ffmpeg"))
             return
         if self._export is not None:
-            self.toast("A clip is already being saved")
+            self.toast(tr("A clip is already being saved"))
             return
-        dlg = Adw.AlertDialog(heading="Save portion",
+        dlg = Adw.AlertDialog(heading=tr("Save portion"),
                               body=f"{fmt_time(start)} → {fmt_time(end)}  ({end - start:.1f} s)")
-        fast = Gtk.CheckButton(label="Fast: copy streams, lossless (cuts at nearest keyframe)", active=True)
-        precise = Gtk.CheckButton(label="Precise: exact frames, re-encode to MP4", group=fast)
+        fast = Gtk.CheckButton(label=tr("Fast: copy streams, lossless (cuts at nearest keyframe)"), active=True)
+        precise = Gtk.CheckButton(label=tr("Precise: exact frames, re-encode to MP4"), group=fast)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.append(fast)
         box.append(precise)
         dlg.set_extra_child(box)
-        dlg.add_response("cancel", "Cancel")
-        dlg.add_response("save", "Choose file…")
+        dlg.add_response("cancel", tr("Cancel"))
+        dlg.add_response("save", tr("Choose file…"))
         dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_default_response("save")
         dlg.set_close_response("cancel")
@@ -1930,7 +1932,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                                    self.engine.has_video())
         if web and not precise:
             name = name.rsplit(".", 1)[0] + ".mkv"
-        fd = Gtk.FileDialog(title="Save portion as", initial_name=name)
+        fd = Gtk.FileDialog(title=tr("Save portion as"), initial_name=name)
         folder = uri_to_path(entry.uri)
         start_dir = folder.parent if folder else Path(self.settings["screenshot_dir"]).expanduser().parent
         if start_dir.is_dir():
@@ -1969,12 +1971,12 @@ class PlayerWindow(Adw.ApplicationWindow):
             self._update_info()
             if error == "cancelled" and not (live and out.exists() and out.stat().st_size > 0):
                 out.unlink(missing_ok=True)
-                self.toast("Saving cancelled")
+                self.toast(tr("Saving cancelled"))
             elif error and error != "cancelled":
-                self.toast(f"Could not save: {error}")
+                self.toast(tr('Could not save: {0}').format(str(error)))
             else:
                 toast = Adw.Toast(title=GLib.markup_escape_text(f"Saved {out.name}"), timeout=6,
-                                  button_label="Show")
+                                  button_label=tr("Show"))
                 toast.connect("button-clicked", lambda _t: Gtk.FileLauncher.new(
                     Gio.File.new_for_path(str(out))).open_containing_folder(self, None, None))
                 self.toasts.add_toast(toast)
@@ -1988,21 +1990,21 @@ class PlayerWindow(Adw.ApplicationWindow):
         """Download the whole video, or record a live stream until cancelled."""
         entry = self.playlist.current
         if entry is None or not self.engine.uri:
-            self.toast("Nothing is playing")
+            self.toast(tr("Nothing is playing"))
             return
         if uri_to_path(entry.uri) is not None:
-            self.toast("This video is already a file on this computer")
+            self.toast(tr("This video is already a file on this computer"))
             return
         if self._export is not None:
-            self.toast("A save is already running (Playback › Cancel saving)")
+            self.toast(tr("A save is already running (Playback › Cancel saving)"))
             return
         web = _needs_ytdlp(entry.uri)
         if not web and not export.available():
-            self.toast("Saving streams needs ffmpeg: sudo apt install ffmpeg")
+            self.toast(tr("Saving streams needs ffmpeg: sudo apt install ffmpeg"))
             return
         stem = re.sub(r'[\\/:*?"<>|]+', "_", entry.title).strip() or "video"
         name = f"{stem}.mkv"
-        fd = Gtk.FileDialog(title="Save video as", initial_name=name)
+        fd = Gtk.FileDialog(title=tr("Save video as"), initial_name=name)
         videos = Path(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or Path.home())
         if videos.is_dir():
             fd.set_initial_folder(Gio.File.new_for_path(str(videos)))
@@ -2142,7 +2144,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     def show_media_info(self):
         uri = self.engine.uri
         if not uri:
-            self.toast("Nothing is playing")
+            self.toast(tr("Nothing is playing"))
             return
         discover(uri, lambda text: dialogs.show_media_info(self, text) and False)
 
@@ -2150,13 +2152,13 @@ class PlayerWindow(Adw.ApplicationWindow):
         paintable = self.engine.paintable
         w, h = paintable.get_intrinsic_width(), paintable.get_intrinsic_height()
         if not self.engine.uri or w <= 0 or h <= 0:
-            self.toast("No video frame to capture")
+            self.toast(tr("No video frame to capture"))
             return None
         snap = Gtk.Snapshot()
         paintable.snapshot(snap, w, h)
         node = snap.to_node()
         if node is None:
-            self.toast("No video frame to capture")
+            self.toast(tr("No video frame to capture"))
             return None
         renderer = self.get_native().get_renderer()
         texture = renderer.render_texture(node, Graphene.Rect().init(0, 0, w, h))
@@ -2238,7 +2240,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 widget.remove_css_class("fs")
         self.clock.set_margin_top(64 if fs else 14)
         self.fs_btn.set_icon_name("view-restore-symbolic" if fs else "view-fullscreen-symbolic")
-        self.fs_btn.set_tooltip_text("Leave fullscreen (Esc)" if fs else "Fullscreen (Enter)")
+        self.fs_btn.set_tooltip_text(tr("Leave fullscreen (Esc)") if fs else tr("Fullscreen (Enter)"))
         self._tick_clock()
 
     # -------------------------------------------------------- subtitles
@@ -2314,7 +2316,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             it.set_action_and_target_value("win.sub2-file", GLib.Variant.new_string(sub))
             self.sub2_files.append_item(it)
         if not found:
-            self.folder_subs.append("(none found)", "win.noop")
+            self.folder_subs.append(tr("(none found)"), "win.noop")
 
     def set_second_subtitle(self, uri):
         if not uri:
@@ -2326,10 +2328,10 @@ class PlayerWindow(Adw.ApplicationWindow):
         try:
             cues = subparse.load(path) if path else None
         except OSError as exc:
-            self.toast(f"Could not read subtitle: {exc}")
+            self.toast(tr('Could not read subtitle: {0}').format(str(exc)))
             return
         if not cues:
-            self.toast("No text cues found in that subtitle (picture subtitles can't be shown twice)")
+            self.toast(tr("No text cues found in that subtitle (picture subtitles can't be shown twice)"))
             return
         self._sub2 = cues
         self._sub2_delay = 0.0
@@ -2385,7 +2387,7 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def _offer_update(self, version, deb_url, page_url):
         toast = Adw.Toast(title=GLib.markup_escape_text(f"Astra Player {version.lstrip('v')} is available"),
-                          timeout=0, button_label="Update")
+                          timeout=0, button_label=tr("Update"))
 
         def install(_t):
             from . import updater
@@ -2393,9 +2395,9 @@ class PlayerWindow(Adw.ApplicationWindow):
 
             def done(err):
                 if err:
-                    self.toast(f"Update failed: {err}")
+                    self.toast(tr('Update failed: {0}').format(str(err)))
                 else:
-                    self.toast(f"Updated to {version.lstrip('v')}. Restart Astra Player to use it.")
+                    self.toast(tr('Updated to {0}. Restart Astra Player to use it.').format(str(version.lstrip('v'))))
 
             updater.install_async(deb_url, done)
 
@@ -2502,12 +2504,12 @@ class PlayerWindow(Adw.ApplicationWindow):
                  f"{fmt_time(e.position())} / {fmt_time(e.duration())}   {'playing' if e.playing else 'paused'}"]
         size = e.video_size()
         if size:
-            lines.append(f"{size[0]}×{size[1]}  @ {e.framerate():.3g} fps")
-        lines.append(f"Volume {round(e.volume * 100)}%{' (muted)' if e.mute else ''}   Speed {e.rate:g}×")
+            lines.append(tr('{0}×{1}  @ {2} fps').format(str(size[0]), str(size[1]), format(e.framerate(), '.3g')))
+        lines.append(tr('Volume {0}%{1}   Speed {2}×').format(str(round(e.volume * 100)), str(' (muted)' if e.mute else ''), format(e.rate, 'g')))
         if e.audio_delay:
-            lines.append(f"Audio delay {e.audio_delay * 1000:+.0f} ms")
+            lines.append(tr('Audio delay {0} ms').format(format(e.audio_delay * 1000, '+.0f')))
         if e.subtitle_delay:
-            lines.append(f"Subtitle delay {e.subtitle_delay:+.1f} s")
+            lines.append(tr('Subtitle delay {0} s').format(format(e.subtitle_delay, '+.1f')))
         self.show_osd("\n".join(lines), 4000)
 
     def toast(self, text):

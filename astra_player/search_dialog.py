@@ -6,6 +6,8 @@ import urllib.request
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
+from .i18n import tr
+
 from . import youtube
 from .library import make_item
 from .library_dialog import choose_playlist
@@ -23,17 +25,17 @@ class SearchDialog:
         self._thumbs = queue.Queue()
         self._thumb_threads = []
 
-        self.entry = Gtk.SearchEntry(placeholder_text="Search YouTube", hexpand=True,
+        self.entry = Gtk.SearchEntry(placeholder_text=tr("Search YouTube"), hexpand=True,
                                      text=query or "")
         self.entry.connect("activate", lambda _e: self.search(self.entry.get_text()))
-        go = Gtk.Button(icon_name="system-search-symbolic", tooltip_text="Search")
+        go = Gtk.Button(icon_name="system-search-symbolic", tooltip_text=tr("Search"))
         go.add_css_class("suggested-action")
         go.connect("clicked", lambda _b: self.search(self.entry.get_text()))
         bar = Gtk.Box(spacing=6, margin_start=12, margin_end=12, margin_top=6, margin_bottom=6)
         bar.append(self.entry)
         bar.append(go)
         self.save_all_btn = Gtk.Button(icon_name="bookmark-new-symbolic", sensitive=False,
-                                       tooltip_text="Save all results as a playlist")
+                                       tooltip_text=tr("Save all results as a playlist"))
         self.save_all_btn.connect("clicked", lambda _b: self.save_all())
         bar.append(self.save_all_btn)
         self._query = ""
@@ -51,11 +53,11 @@ class SearchDialog:
         searching = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                             halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         searching.append(self.spinner)
-        searching.append(Gtk.Label(label="Searching YouTube…", css_classes=["dim-label"]))
+        searching.append(Gtk.Label(label=tr("Searching YouTube…"), css_classes=["dim-label"]))
 
-        self.status = Adw.StatusPage(icon_name="system-search-symbolic", title="Search YouTube",
-                                     description="Type what to watch and press Enter. "
-                                                 "Free, no account needed.")
+        self.status = Adw.StatusPage(icon_name="system-search-symbolic", title=tr("Search YouTube"),
+                                     description=tr("Type what to watch and press Enter. "
+                                                 "Free, no account needed."))
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(self.status, "status")
         self.stack.add_named(searching, "searching")
@@ -67,7 +69,7 @@ class SearchDialog:
         view.add_top_bar(bar)
         view.set_content(self.toasts)
 
-        self.dialog = Adw.Dialog(title="Search YouTube", content_width=680, content_height=600)
+        self.dialog = Adw.Dialog(title=tr("Search YouTube"), content_width=680, content_height=600)
         self.dialog.set_child(view)
         self.dialog.set_focus(self.entry)
         self.dialog.connect("closed", self._on_closed)
@@ -91,7 +93,7 @@ class SearchDialog:
         if not query:
             return
         if not youtube.have_ytdlp():
-            self.toast("Install yt-dlp to search YouTube")
+            self.toast(tr("Install yt-dlp to search YouTube"))
             return
         self._cancel()
         gen = self._gen
@@ -128,9 +130,9 @@ class SearchDialog:
                    "browser, choose one in Preferences › YouTube, or wait a few hours.")
             self.toast(err)
         elif err:
-            self.toast(f"YouTube search failed: {err}")
+            self.toast(tr('YouTube search failed: {0}').format(str(err)))
         if not results:
-            self.status.set_title("No results" if not err else "Search failed")
+            self.status.set_title(tr("No results") if not err else tr("Search failed"))
             self.status.set_description(f"Nothing found for “{query}”."
                                         if not err else err)
             self.stack.set_visible_child_name("status")
@@ -254,7 +256,7 @@ class SearchDialog:
         if 0 <= index < len(self.results):
             res = self.results[index]
             self.win.open_uris([res.url], append=True, titles={res.url: res.title})
-            self.toast(f"Added to playlist: {res.title}")
+            self.toast(tr('Added to playlist: {0}').format(str(res.title)))
 
     @staticmethod
     def _item(res):
@@ -267,7 +269,7 @@ class SearchDialog:
 
         def done(pl, _created):
             added = self.win.library.add_items(pl.id, [self._item(res)])
-            self.toast(f"Saved to “{pl.name}”" if added else f"Already in “{pl.name}”")
+            self.toast(tr('Saved to “{0}”').format(str(pl.name)) if added else tr('Already in “{0}”').format(str(pl.name)))
 
         choose_playlist(self.dialog, self.win.library, self._query, done, body=res.title)
 
@@ -278,10 +280,10 @@ class SearchDialog:
 
         def done(pl, _created):
             added = self.win.library.add_items(pl.id, items)
-            self.toast(f"Saved {added} videos to “{pl.name}”")
+            self.toast(tr('Saved {0} videos to “{1}”').format(str(added), str(pl.name)))
 
         choose_playlist(self.dialog, self.win.library, self._query, done,
-                        heading="Save results as playlist", body=f"{len(items)} videos")
+                        heading=tr("Save results as playlist"), body=tr('{0} videos').format(str(len(items))))
 
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=4))

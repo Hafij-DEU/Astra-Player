@@ -11,6 +11,9 @@ gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
+from . import i18n
+from .i18n import tr
+
 from . import __version__  # noqa: E402
 from .engine import set_hardware_decoding  # noqa: E402
 from .settings import Settings  # noqa: E402
@@ -33,6 +36,9 @@ class AstraApp(Adw.Application):
         Adw.Application.do_startup(self)
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         self.settings = Settings()
+        i18n.configure(self.settings["interface_language"])
+        direction = Gtk.TextDirection.RTL if i18n.language == "ar" else Gtk.TextDirection.LTR
+        Gtk.Widget.set_default_direction(direction)
         set_hardware_decoding(self.settings["hardware_decoding"])
 
         display = Gdk.Display.get_default()
@@ -106,11 +112,11 @@ class AstraApp(Adw.Application):
             developers=["Md. Hafijur Rahman"],
             copyright="\u00a9 2026 Md. Hafijur Rahman",
             license_type=Gtk.License.GPL_3_0,
-            comments="A free media player for Linux with every codec built in.\n"
+            comments=tr("A free media player for Linux with every codec built in.\n"
                      "Built on GStreamer and FFmpeg (gst-libav).\n\n"
                      "Users are responsible for complying with the terms of service and "
                      "copyright of the content they play or download.\n\n"
-                     "This app was generated with AI. Developer support may not be available.",
+                     "This app was generated with AI. Developer support may not be available."),
             issue_url="https://github.com/Hafij-DEU/Astra-Player/issues",
         )
         about.add_link("GitHub", "https://github.com/Hafij-DEU/Astra-Player")

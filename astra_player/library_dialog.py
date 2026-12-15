@@ -4,6 +4,8 @@ from urllib.parse import urlparse
 
 from gi.repository import Adw, GLib, Gtk
 
+from .i18n import tr
+
 from .library import make_item
 from .playlist import fmt_time
 
@@ -16,7 +18,7 @@ def choose_playlist(win, library, suggested_name, callback, heading="Save to pla
     dlg = Adw.AlertDialog(heading=heading, body=body or "")
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     choice = Gtk.DropDown.new_from_strings(["New playlist…"] + names)
-    entry = Gtk.Entry(text=suggested_name or "", placeholder_text="Playlist name",
+    entry = Gtk.Entry(text=suggested_name or "", placeholder_text=tr("Playlist name"),
                       activates_default=True)
     if names:
         box.append(choice)
@@ -27,8 +29,8 @@ def choose_playlist(win, library, suggested_name, callback, heading="Save to pla
 
     choice.connect("notify::selected", on_choice)
     dlg.set_extra_child(box)
-    dlg.add_response("cancel", "Cancel")
-    dlg.add_response("save", "Save")
+    dlg.add_response("cancel", tr("Cancel"))
+    dlg.add_response("save", tr("Save"))
     dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("save")
     dlg.set_close_response("cancel")
@@ -49,7 +51,7 @@ def choose_playlist(win, library, suggested_name, callback, heading="Save to pla
 
 def _confirm(win, heading, body, label, callback):
     dlg = Adw.AlertDialog(heading=heading, body=body)
-    dlg.add_response("cancel", "Cancel")
+    dlg.add_response("cancel", tr("Cancel"))
     dlg.add_response("ok", label)
     dlg.set_response_appearance("ok", Adw.ResponseAppearance.DESTRUCTIVE)
     dlg.set_close_response("cancel")
@@ -61,8 +63,8 @@ def _ask_name(win, heading, current, callback):
     dlg = Adw.AlertDialog(heading=heading)
     entry = Gtk.Entry(text=current or "", activates_default=True)
     dlg.set_extra_child(entry)
-    dlg.add_response("cancel", "Cancel")
-    dlg.add_response("ok", "Save")
+    dlg.add_response("cancel", tr("Cancel"))
+    dlg.add_response("ok", tr("Save"))
     dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("ok")
     dlg.set_close_response("cancel")
@@ -77,7 +79,7 @@ def _item_subtitle(item):
         bits.append(fmt_time(item["duration"]))
     uri = item["uri"]
     if uri.startswith("file://"):
-        bits.append("local file")
+        bits.append(tr("local file"))
     else:
         host = urlparse(uri).netloc.removeprefix("www.")
         if host:
@@ -101,7 +103,7 @@ class LibraryDialog:
         self.library.load()
         self.nav = Adw.NavigationView()
         self.toasts = Adw.ToastOverlay(child=self.nav)
-        self.dialog = Adw.Dialog(title="Saved playlists", content_width=640, content_height=600,
+        self.dialog = Adw.Dialog(title=tr("Saved playlists"), content_width=640, content_height=600,
                                  child=self.toasts)
         self._detail = None
         self.nav.add(self._build_index())
@@ -119,20 +121,20 @@ class LibraryDialog:
         self.index_list.connect("row-activated", lambda _l, row: self.open_playlist(row.pid))
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
                                       child=Adw.Clamp(maximum_size=760, child=self.index_list))
-        self.empty = Adw.StatusPage(icon_name="view-list-symbolic", title="No saved playlists",
-                                    description="Save videos from YouTube search (Ctrl+Y) with the "
-                                                "bookmark button, or save the current queue below.")
+        self.empty = Adw.StatusPage(icon_name="view-list-symbolic", title=tr("No saved playlists"),
+                                    description=tr("Save videos from YouTube search (Ctrl+Y) with the "
+                                                "bookmark button, or save the current queue below."))
         self.index_stack = Gtk.Stack()
         self.index_stack.add_named(self.empty, "empty")
         self.index_stack.add_named(scroller, "list")
 
         header = Adw.HeaderBar()
-        new_btn = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="New empty playlist")
+        new_btn = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=tr("New empty playlist"))
         new_btn.connect("clicked", lambda _b: _ask_name(self.dialog, "New playlist", "",
                                                          self._create_empty))
         header.pack_start(new_btn)
 
-        save_queue = Gtk.Button(label="Save current queue as playlist…", halign=Gtk.Align.CENTER,
+        save_queue = Gtk.Button(label=tr("Save current queue as playlist…"), halign=Gtk.Align.CENTER,
                                 margin_top=6, margin_bottom=12, css_classes=["pill"])
         save_queue.connect("clicked", lambda _b: self.save_queue())
         self.save_queue_btn = save_queue
@@ -141,14 +143,14 @@ class LibraryDialog:
         view.add_top_bar(header)
         view.add_bottom_bar(save_queue)
         self.refresh_index()
-        return Adw.NavigationPage(title="Saved playlists", tag="index", child=view)
+        return Adw.NavigationPage(title=tr("Saved playlists"), tag="index", child=view)
 
     def refresh_index(self):
         self.index_list.remove_all()
         for pl in self.library.playlists:
             n = len(pl.items)
             row = Adw.ActionRow(title=GLib.markup_escape_text(pl.name),
-                                subtitle=f"{n} item{'s' if n != 1 else ''}", activatable=True)
+                                subtitle=tr('{0} item{1}').format(str(n), str('s' if n != 1 else '')), activatable=True)
             row.pid = pl.id
             row.add_prefix(Gtk.Image(icon_name="view-list-symbolic"))
             row.add_suffix(_icon_button("media-playback-start-symbolic", "Play",
@@ -175,19 +177,19 @@ class LibraryDialog:
         self.detail_list.connect("row-activated", lambda _l, row: self.play(pid, row.get_index()))
         scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True,
                                       child=Adw.Clamp(maximum_size=760, child=self.detail_list))
-        self.detail_empty = Adw.StatusPage(icon_name="view-list-symbolic", title="Empty playlist",
-                                           description="Add videos from YouTube search or the "
-                                                       "“Add what's playing” button.")
+        self.detail_empty = Adw.StatusPage(icon_name="view-list-symbolic", title=tr("Empty playlist"),
+                                           description=tr("Add videos from YouTube search or the "
+                                                       "“Add what's playing” button."))
         self.detail_stack = Gtk.Stack()
         self.detail_stack.add_named(self.detail_empty, "empty")
         self.detail_stack.add_named(scroller, "list")
 
         header = Adw.HeaderBar()
-        play_all = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text="Play all",
+        play_all = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text=tr("Play all"),
                               css_classes=["suggested-action"])
         play_all.connect("clicked", lambda _b: self.play(pid))
         header.pack_end(play_all)
-        add_cur = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Add what's playing")
+        add_cur = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=tr("Add what's playing"))
         add_cur.connect("clicked", lambda _b: self.add_current(pid))
         header.pack_end(add_cur)
 
@@ -223,7 +225,7 @@ class LibraryDialog:
     def play(self, pid, start=0):
         pl = self.library.get(pid)
         if pl is None or not pl.items:
-            self.toast("This playlist is empty")
+            self.toast(tr("This playlist is empty"))
             return
         self.win.play_saved(pl, start)
         self.dialog.close()
@@ -248,7 +250,7 @@ class LibraryDialog:
         def done():
             self.library.delete(pid)
             self.refresh_index()
-            self.toast(f"Deleted “{pl.name}”")
+            self.toast(tr('Deleted “{0}”').format(str(pl.name)))
 
         _confirm(self.dialog, "Delete playlist?",
                  f"“{pl.name}” and its {len(pl.items)} items will be removed from Astra Player. "
@@ -265,11 +267,11 @@ class LibraryDialog:
     def add_current(self, pid):
         entry = self.win.playlist.current
         if entry is None:
-            self.toast("Nothing is playing")
+            self.toast(tr("Nothing is playing"))
             return
         added = self.library.add_items(pid, [make_item(entry.uri, entry.title)])
         self.refresh_detail()
-        self.toast("Added" if added else "Already in this playlist")
+        self.toast(tr("Added") if added else tr("Already in this playlist"))
 
     def _create_empty(self, name):
         self.library.create(name)
@@ -283,10 +285,10 @@ class LibraryDialog:
         def done(pl, created):
             added = self.library.add_items(pl.id, items)
             self.refresh_index()
-            self.toast(f"Saved {added} item{'s' if added != 1 else ''} to “{pl.name}”")
+            self.toast(tr('Saved {0} item{1} to “{2}”').format(str(added), str('s' if added != 1 else ''), str(pl.name)))
 
         choose_playlist(self.dialog, self.library, "My playlist", done,
-                        heading="Save current queue", body=f"{len(items)} items")
+                        heading=tr("Save current queue"), body=tr('{0} items').format(str(len(items))))
 
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text), timeout=3))

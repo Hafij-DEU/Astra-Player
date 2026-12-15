@@ -9,6 +9,8 @@ import time
 
 from gi.repository import Gdk, GLib, Graphene, Gtk
 
+from .i18n import tr
+
 from .playlist import fmt_time
 
 # Own provider, one level above the look CSS (APPLICATION + 1), so no glass
@@ -64,7 +66,7 @@ def _load_css():
 
 class PipWindow(Gtk.Window):
     def __init__(self, player):
-        super().__init__(application=player.app, title="Astra Player — Picture in picture",
+        super().__init__(application=player.app, title=tr("Astra Player — Picture in picture"),
                          decorated=False, resizable=True, default_width=480, default_height=270,
                          css_classes=["pip-window"])
         _load_css()
@@ -127,7 +129,7 @@ class PipWindow(Gtk.Window):
         top.append(button("window-close-symbolic", "Pause and close picture in picture", self._close_all))
         grip = Gtk.Image(icon_name="list-drag-handle-symbolic", halign=Gtk.Align.END,
                          valign=Gtk.Align.END, margin_end=4, margin_bottom=4,
-                         css_classes=["pip-grip"], tooltip_text="Drag to resize",
+                         css_classes=["pip-grip"], tooltip_text=tr("Drag to resize"),
                          cursor=Gdk.Cursor.new_from_name("se-resize", None))
         self.controls = [bar, top, grip]
         for w in self.controls:

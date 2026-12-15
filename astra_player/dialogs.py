@@ -4,6 +4,8 @@ import threading
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
+from .i18n import LANGUAGES, tr
+
 from . import whisper, youtube
 from .engine import EQ_FREQS, EQ_PRESETS
 
@@ -27,7 +29,7 @@ class EqualizerDialog:
         top = Gtk.Box(spacing=12)
         self.enabled = Gtk.Switch(active=s["eq_enabled"], valign=Gtk.Align.CENTER)
         self.enabled.connect("notify::active", self._apply)
-        top.append(Gtk.Label(label="Enable equalizer"))
+        top.append(Gtk.Label(label=tr("Enable equalizer")))
         top.append(self.enabled)
         top.append(Gtk.Box(hexpand=True))
         names = list(EQ_PRESETS)
@@ -53,7 +55,7 @@ class EqualizerDialog:
             col.append(Gtk.Label(label=freq, css_classes=["caption", "dim-label"]))
             bands.append(col)
         box.append(bands)
-        self.dialog = _dialog("Equalizer", box, width=620)
+        self.dialog = _dialog(tr("Equalizer"), box, width=620)
 
     def _on_preset(self, dd, _pspec):
         idx = dd.get_selected()
@@ -97,10 +99,10 @@ class ColorDialog:
             sc.connect("value-changed", self._apply)
             grid.attach(sc, 1, row, 1, 1)
             self.scales[key] = sc
-        reset = Gtk.Button(label="Reset", halign=Gtk.Align.END)
+        reset = Gtk.Button(label=tr("Reset"), halign=Gtk.Align.END)
         reset.connect("clicked", lambda _b: self.reset())
         grid.attach(reset, 1, len(self.ROWS), 1, 1)
-        self.dialog = _dialog("Video Color", grid, width=460)
+        self.dialog = _dialog(tr("Video Color"), grid, width=460)
 
     def reset(self):
         for key, _l, _lo, _hi, default in self.ROWS:
@@ -122,15 +124,15 @@ def show_media_info(win, text):
     scroll = Gtk.ScrolledWindow(child=view, vexpand=True)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
     box.append(scroll)
-    copy = Gtk.Button(label="Copy to clipboard", halign=Gtk.Align.END,
+    copy = Gtk.Button(label=tr("Copy to clipboard"), halign=Gtk.Align.END,
                       margin_top=6, margin_bottom=12, margin_end=12)
     copy.connect("clicked", lambda _b: win.get_clipboard().set(text))
     box.append(copy)
-    _dialog("Media Info", box, width=560, height=520).present(win)
+    _dialog(tr("Media Info"), box, width=560, height=520).present(win)
 
 
 def ask_url(win, callback):
-    dlg = Adw.AlertDialog(heading="Open URL", body="Stream address, YouTube link, file path, or ytsearch:words")
+    dlg = Adw.AlertDialog(heading=tr("Open URL"), body=tr("Stream address, YouTube link, file path, or ytsearch:words"))
     entry = Gtk.Entry(placeholder_text="https://…", activates_default=True, width_chars=46)
     clip = win.get_clipboard()
 
@@ -145,8 +147,8 @@ def ask_url(win, callback):
 
     clip.read_text_async(None, on_text)
     dlg.set_extra_child(entry)
-    dlg.add_response("cancel", "Cancel")
-    dlg.add_response("open", "Open")
+    dlg.add_response("cancel", tr("Cancel"))
+    dlg.add_response("open", tr("Open"))
     dlg.set_response_appearance("open", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("open")
     dlg.set_close_response("cancel")
@@ -163,13 +165,10 @@ def confirm_model_download(win, name, on_yes):
     """Ask before fetching a Whisper model; nothing is downloaded unless the user agrees."""
     size = whisper.fmt_size(whisper.MODELS[name][0])
     dlg = Adw.AlertDialog(
-        heading="Download speech model?",
-        body=(f"Making subtitles needs the Whisper \u201c{name}\u201d model ({size}). "
-              f"It is downloaded once from huggingface.co and kept in "
-              f"{whisper.MODELS_DIR}. Speech recognition then runs offline on this computer.\n\n"
-              f"You can pick a smaller or more accurate model in Preferences."))
-    dlg.add_response("cancel", "Cancel")
-    dlg.add_response("download", f"Download {size}")
+        heading=tr("Download speech model?"),
+        body=(tr('Making subtitles needs the Whisper “{0}” model ({1}). It is downloaded once from huggingface.co and kept in {2}. Speech recognition then runs offline on this computer.\n\nYou can pick a smaller or more accurate model in Preferences.').format(str(name), str(size), str(whisper.MODELS_DIR))))
+    dlg.add_response("cancel", tr("Cancel"))
+    dlg.add_response("download", tr('Download {0}').format(str(size)))
     dlg.set_response_appearance("download", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("download")
     dlg.set_close_response("cancel")
@@ -191,9 +190,9 @@ def confirm_ytdlp_download(win, reason, on_yes, on_no=None):
                 f"looks for a new version once a week, because YouTube changes often.\n\n"
                 f"You can turn this off in Preferences \u203a YouTube.")
 
-    dlg = Adw.AlertDialog(heading="Download yt-dlp?", body=body(youtube.MANAGED_SIZE, False))
-    dlg.add_response("cancel", "Not now")
-    dlg.add_response("download", f"Download {_mb(youtube.MANAGED_SIZE)}")
+    dlg = Adw.AlertDialog(heading=tr("Download yt-dlp?"), body=body(youtube.MANAGED_SIZE, False))
+    dlg.add_response("cancel", tr("Not now"))
+    dlg.add_response("download", tr('Download {0}').format(str(_mb(youtube.MANAGED_SIZE))))
     dlg.set_response_appearance("download", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("download")
     dlg.set_close_response("cancel")
@@ -235,19 +234,18 @@ def youtube_consent(win, browsers, offer_ytdlp, on_allow):
                 f"sends them only to YouTube. If that browser isn\u2019t signed in, Astra Player "
                 f"tries your other browsers. You can change this in Preferences \u203a YouTube.")
 
-    dlg = Adw.AlertDialog(heading="Sign in to YouTube?", body=body(0))
+    dlg = Adw.AlertDialog(heading=tr("Sign in to YouTube?"), body=body(0))
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     dropdown = Gtk.DropDown.new_from_strings(labels)
     dropdown.connect("notify::selected", lambda d, _p: dlg.set_body(body(d.get_selected())))
     box.append(dropdown)
     check = None
     if offer_ytdlp:
-        check = Gtk.CheckButton(label=f"Also download the latest yt-dlp (about "
-                                      f"{_mb(youtube.MANAGED_SIZE)}) and keep it up to date")
+        check = Gtk.CheckButton(label=tr('Also download the latest yt-dlp (about {0}) and keep it up to date').format(str(_mb(youtube.MANAGED_SIZE))))
         box.append(check)
     dlg.set_extra_child(box)
-    dlg.add_response("later", "Not now")
-    dlg.add_response("allow", "Allow")
+    dlg.add_response("later", tr("Not now"))
+    dlg.add_response("allow", tr("Allow"))
     dlg.set_response_appearance("allow", Adw.ResponseAppearance.SUGGESTED)
     dlg.set_default_response("allow")
     dlg.set_close_response("later")
@@ -260,12 +258,12 @@ def youtube_consent(win, browsers, offer_ytdlp, on_allow):
 
 
 def whisper_missing(win):
-    dlg = Adw.AlertDialog(heading="Speech engine not installed",
-                          body="Astra Player uses whisper.cpp to turn speech into subtitles offline.")
+    dlg = Adw.AlertDialog(heading=tr("Speech engine not installed"),
+                          body=tr("Astra Player uses whisper.cpp to turn speech into subtitles offline."))
     hint = Gtk.Label(label=whisper.install_hint(), selectable=True, xalign=0, wrap=True,
                      css_classes=["monospace"])
     dlg.set_extra_child(hint)
-    dlg.add_response("close", "Close")
+    dlg.add_response("close", tr("Close"))
     dlg.present(win)
     return dlg
 
@@ -335,39 +333,57 @@ SHORTCUTS = [
 def show_shortcuts(win):
     page = Adw.PreferencesPage()
     for title, rows in SHORTCUTS:
-        group = Adw.PreferencesGroup(title=title)
+        group = Adw.PreferencesGroup(title=tr(title))
         for keys, desc in rows:
-            row = Adw.ActionRow(title=desc)
+            row = Adw.ActionRow(title=tr(desc))
             row.add_suffix(Gtk.Label(label=keys, css_classes=["dim-label", "monospace"]))
             group.add(row)
         page.add(group)
-    _dialog("Keyboard Shortcuts", page, width=520, height=640).present(win)
+    _dialog(tr("Keyboard Shortcuts"), page, width=520, height=640).present(win)
 
 
 class PreferencesDialog:
     def __init__(self, win):
         self.win = win
         s = win.settings
-        dlg = Adw.PreferencesDialog(title="Preferences")
+        dlg = Adw.PreferencesDialog(title=tr("Preferences"))
 
-        page = Adw.PreferencesPage(title="General", icon_name="preferences-system-symbolic")
-        play = Adw.PreferencesGroup(title="Playback")
-        play.add(self._switch("Resume where you left off", "resume_playback"))
-        play.add(self._switch("Auto-hide controls", "auto_hide_controls",
-                              "Float a translucent control bar over the video and hide it during playback",
+        page = Adw.PreferencesPage(title=tr("General"), icon_name="preferences-system-symbolic")
+        languages = Adw.PreferencesGroup(title=tr("Language"))
+        choices = list(LANGUAGES)
+        picker = Adw.ComboRow(
+            title=tr("Language"),
+            model=Gtk.StringList.new([tr("System default")] + list(LANGUAGES.values())[1:]),
+        )
+        selected = s["interface_language"]
+        picker.set_selected(choices.index(selected) if selected in choices else 0)
+
+        def change_language(row, _property):
+            s["interface_language"] = choices[row.get_selected()]
+            s.save()
+            row.set_subtitle(tr("Restart Astra Player to apply"))
+
+        picker.connect("notify::selected", change_language)
+        languages.add(picker)
+        page.add(languages)
+
+        play = Adw.PreferencesGroup(title=tr("Playback"))
+        play.add(self._switch(tr("Resume where you left off"), "resume_playback"))
+        play.add(self._switch(tr("Auto-hide controls"), "auto_hide_controls",
+                              tr("Float a translucent control bar over the video and hide it during playback"),
                               self._auto_hide_changed))
-        play.add(self._switch("Add other files from the same folder", "auto_add_folder"))
-        play.add(self._switch("Hardware video decoding (VA-API)", "hardware_decoding",
-                              "Takes effect on the next file", self._hw_changed))
-        play.add(self._spin("Short seek (seconds)", "seek_short", 1, 60))
-        play.add(self._switch("Check for new versions daily", "check_updates",
-                              "Reads the release list on GitHub; installs only when you press Update"))
-        play.add(self._spin("Long seek (seconds)", "seek_long", 5, 600))
+        play.add(self._switch(tr("Add other files from the same folder"), "auto_add_folder"))
+        play.add(self._switch(tr("Hardware video decoding (VA-API)"), "hardware_decoding",
+                              tr("Takes effect on the next file"), self._hw_changed))
+        play.add(self._spin(tr("Short seek (seconds)"), "seek_short", 1, 60))
+        play.add(self._switch(tr("Check for new versions daily"), "check_updates",
+                              tr("Reads the release list on GitHub; installs only when you press Update")))
+        play.add(self._spin(tr("Long seek (seconds)"), "seek_long", 5, 600))
         page.add(play)
 
-        subs = Adw.PreferencesGroup(title="Subtitles")
-        subs.add(self._switch("Load matching subtitle files", "auto_load_subtitles"))
-        font_row = Adw.ActionRow(title="Subtitle font")
+        subs = Adw.PreferencesGroup(title=tr("Subtitles"))
+        subs.add(self._switch(tr("Load matching subtitle files"), "auto_load_subtitles"))
+        font_row = Adw.ActionRow(title=tr("Subtitle font"))
         font_btn = Gtk.FontDialogButton(dialog=Gtk.FontDialog(), valign=Gtk.Align.CENTER)
         font_btn.set_font_desc(Pango.FontDescription.from_string(s["subtitle_font"]))
         font_btn.connect("notify::font-desc", self._font_changed)
@@ -377,10 +393,10 @@ class PreferencesDialog:
         page.add(self._whisper_group())
         page.add(self._youtube_group())
 
-        shots = Adw.PreferencesGroup(title="Screenshots")
-        self.shot_row = Adw.ActionRow(title="Save folder", subtitle=s["screenshot_dir"])
+        shots = Adw.PreferencesGroup(title=tr("Screenshots"))
+        self.shot_row = Adw.ActionRow(title=tr("Save folder"), subtitle=s["screenshot_dir"])
         pick = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER,
-                          tooltip_text="Choose folder")
+                          tooltip_text=tr("Choose folder"))
         pick.connect("clicked", self._pick_folder)
         self.shot_row.add_suffix(pick)
         shots.add(self.shot_row)
@@ -398,19 +414,19 @@ class PreferencesDialog:
         from . import planner_glass as pg
         from .look import MODES, AstraLook
         look = self.win.app.look
-        page = Adw.PreferencesPage(title="Look", icon_name="applications-graphics-symbolic")
-        group = Adw.PreferencesGroup(title="Theme")
+        page = Adw.PreferencesPage(title=tr("Look"), icon_name="applications-graphics-symbolic")
+        group = Adw.PreferencesGroup(title=tr("Theme"))
         keys = [k for k, _ in AstraLook.CHOICES]
-        theme = Adw.ComboRow(title="Look", model=Gtk.StringList.new([v for _, v in AstraLook.CHOICES]))
+        theme = Adw.ComboRow(title=tr("Look"), model=Gtk.StringList.new([tr(v) for _, v in AstraLook.CHOICES]))
         theme.set_selected(keys.index(look.choice()) if look.choice() in keys else 0)
         group.add(theme)
         page.add(group)
 
-        lum = Adw.PreferencesGroup(title="Lumina Glass options", description="Shown while the theme is Lumina Glass. "
-                                   "Harbor Settings can set the same globally or for Astra.")
+        lum = Adw.PreferencesGroup(title=tr("Lumina Glass options"), description=tr("Shown while the theme is Lumina Glass. "
+                                   "Harbor Settings can set the same globally or for Astra."))
         spec = look.spec
         style_keys = ["CALM", "COLOURFUL"]
-        style = Adw.ComboRow(title="Look", model=Gtk.StringList.new(["Calm glass", "Colourful"]))
+        style = Adw.ComboRow(title=tr("Look"), model=Gtk.StringList.new(["Calm glass", "Colourful"]))
         style.set_selected(style_keys.index(spec.get("lumina", "CALM")))
         lum.add(style)
         names = {"AURORA": "Aurora (pink, violet, sky)", "SUNSET": "Sunset (orange, pink, violet)",
@@ -418,17 +434,17 @@ class PreferencesDialog:
                  "FOREST": "Forest (green, teal, sky)", "BLUSH": "Blush (pink, rose, peach)", "ACCENT": "System accent colour",
                  "CUSTOM": "Custom colour"}
         col_keys = list(pg.LUMINA_COLOURS)
-        colours = Adw.ComboRow(title="Colours", model=Gtk.StringList.new([names[k] for k in col_keys]))
+        colours = Adw.ComboRow(title=tr("Colours"), model=Gtk.StringList.new([names[k] for k in col_keys]))
         colours.set_selected(col_keys.index(spec.get("lumina-colours", "AURORA")))
         lum.add(colours)
-        custom = Adw.ActionRow(title="Custom colour", subtitle="The colours sweep around this one")
+        custom = Adw.ActionRow(title=tr("Custom colour"), subtitle=tr("The colours sweep around this one"))
         rgba = Gdk.RGBA()
         rgba.parse(spec.get("lumina-colour", "#8b5cf6"))
         pick = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=False), rgba=rgba,
                                      valign=Gtk.Align.CENTER)
         custom.add_suffix(pick)
         lum.add(custom)
-        strength = Adw.ActionRow(title="Colour intensity")
+        strength = Adw.ActionRow(title=tr("Colour intensity"))
         scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 20, 100, 5)
         scale.set_hexpand(True)
         scale.set_size_request(180, -1)
@@ -437,7 +453,7 @@ class PreferencesDialog:
         strength.add_suffix(scale)
         lum.add(strength)
         mode_keys = [k for k, _ in MODES]
-        mode = Adw.ComboRow(title="Light or dark", subtitle="Calm glass keeps Astra dark",
+        mode = Adw.ComboRow(title=tr("Light or dark"), subtitle=tr("Calm glass keeps Astra dark"),
                             model=Gtk.StringList.new([v for _, v in MODES]))
         mode.set_selected(mode_keys.index(look.mode))
         lum.add(mode)
@@ -481,18 +497,18 @@ class PreferencesDialog:
         s = self.win.settings
         backend = whisper.find_backend()
         group = Adw.PreferencesGroup(
-            title="Speech to text (Whisper)",
-            description="Subtitles \u203a Generate subtitles turns speech into an .srt file offline.")
-        engine = Adw.ActionRow(title="Speech engine", subtitle=whisper.backend_label(backend))
+            title=tr("Speech to text (Whisper)"),
+            description=tr("Subtitles \u203a Generate subtitles turns speech into an .srt file offline."))
+        engine = Adw.ActionRow(title=tr("Speech engine"), subtitle=whisper.backend_label(backend))
         if backend is None:
-            engine.set_subtitle("Not installed: sudo apt install whisper.cpp, "
-                                "or pip install --user pywhispercpp")
+            engine.set_subtitle(tr("Not installed: sudo apt install whisper.cpp, "
+                                "or pip install --user pywhispercpp"))
         group.add(engine)
 
         names = list(whisper.MODELS)
         self.model_row = Adw.ComboRow(
-            title="Model", subtitle="Tiny is fastest, small most accurate. "
-                                    "Downloaded on first use, after you confirm")
+            title=tr("Model"), subtitle=tr("Tiny is fastest, small most accurate. "
+                                    "Downloaded on first use, after you confirm"))
         self.model_row.set_model(Gtk.StringList.new([self._model_label(n) for n in names]))
         self.model_row.set_selected(names.index(s["whisper_model"]) if s["whisper_model"] in names else 1)
         self.model_row.connect("notify::selected",
@@ -500,21 +516,21 @@ class PreferencesDialog:
         group.add(self.model_row)
 
         codes = [c for c, _l in whisper.LANGUAGES]
-        lang = Adw.ComboRow(title="Spoken language")
+        lang = Adw.ComboRow(title=tr("Spoken language"))
         lang.set_model(Gtk.StringList.new([label for _c, label in whisper.LANGUAGES]))
         lang.set_selected(codes.index(s["whisper_language"]) if s["whisper_language"] in codes else 0)
         lang.connect("notify::selected", lambda r, _p: s.__setitem__("whisper_language", codes[r.get_selected()]))
         group.add(lang)
 
-        group.add(self._switch("Translate to English", "whisper_translate"))
-        gpu = self._switch("Use the GPU (Vulkan)", "whisper_gpu",
-                           "whisper-cli with libggml0-backend-vulkan; otherwise the CPU is used")
+        group.add(self._switch(tr("Translate to English"), "whisper_translate"))
+        gpu = self._switch(tr("Use the GPU (Vulkan)"), "whisper_gpu",
+                           tr("whisper-cli with libggml0-backend-vulkan; otherwise the CPU is used"))
         gpu.set_sensitive(backend is not None and backend[0] == "cli")
         group.add(gpu)
 
-        folder = Adw.ActionRow(title="Model folder", subtitle=str(whisper.MODELS_DIR))
+        folder = Adw.ActionRow(title=tr("Model folder"), subtitle=str(whisper.MODELS_DIR))
         open_btn = Gtk.Button(icon_name="folder-open-symbolic", valign=Gtk.Align.CENTER,
-                              tooltip_text="Open folder")
+                              tooltip_text=tr("Open folder"))
         open_btn.connect("clicked", self._open_models)
         folder.add_suffix(open_btn)
         group.add(folder)
@@ -533,39 +549,38 @@ class PreferencesDialog:
     def _youtube_group(self):
         group = Adw.PreferencesGroup(
             title="YouTube",
-            description="If YouTube says “Sign in to confirm you’re not a bot”, let yt-dlp use "
+            description=tr("If YouTube says “Sign in to confirm you’re not a bot”, let yt-dlp use "
                         "the YouTube login of a browser you are signed in with. The cookies are "
-                        "read on this computer only and are never sent anywhere but YouTube.")
+                        "read on this computer only and are never sent anywhere but YouTube."))
         self._yt_sources = [("", "Off")] + [(spec, label) for label, spec in youtube.detect_browsers()]
         current = self.win.settings["youtube_cookies"]
         if current.startswith("file:"):
-            self._yt_sources.append((current, f"File: {current[5:].rsplit('/', 1)[-1]}"))
+            self._yt_sources.append((current, tr('File: {0}').format(str(current[5:].rsplit('/', 1)[-1]))))
         elif current and current not in [k for k, _ in self._yt_sources]:
             self._yt_sources.append((current, current))
         labels = [label for _k, label in self._yt_sources]
-        row = Adw.ComboRow(title="Use sign-in from", model=Gtk.StringList.new(labels))
+        row = Adw.ComboRow(title=tr("Use sign-in from"), model=Gtk.StringList.new(labels))
         keys = [k for k, _ in self._yt_sources]
         row.set_selected(keys.index(current) if current in keys else 0)
         row.connect("notify::selected", self._yt_source_changed)
         self._yt_row = row
         group.add(row)
 
-        file_row = Adw.ActionRow(title="Use a cookies.txt file",
-                                 subtitle="Exported from your browser in Netscape format")
+        file_row = Adw.ActionRow(title=tr("Use a cookies.txt file"),
+                                 subtitle=tr("Exported from your browser in Netscape format"))
         pick = Gtk.Button(icon_name="document-open-symbolic", valign=Gtk.Align.CENTER,
-                          tooltip_text="Choose cookies.txt")
+                          tooltip_text=tr("Choose cookies.txt"))
         pick.connect("clicked", self._pick_cookies_file)
         file_row.add_suffix(pick)
         group.add(file_row)
 
         self._ytdlp_busy = False
         self._ytdlp_row = Adw.SwitchRow(
-            title="Keep yt-dlp up to date", active=self.win.settings["ytdlp_managed"],
-            subtitle=f"Use Astra Player\u2019s own copy from github.com/yt-dlp (about "
-                     f"{youtube.MANAGED_SIZE / 1e6:.0f} MB), checked weekly")
+            title=tr("Keep yt-dlp up to date"), active=self.win.settings["ytdlp_managed"],
+            subtitle=tr('Use Astra Player’s own copy from github.com/yt-dlp (about {0} MB), checked weekly').format(format(youtube.MANAGED_SIZE / 1e6, '.0f')))
         self._ytdlp_row.connect("notify::active", self._ytdlp_toggled)
         group.add(self._ytdlp_row)
-        self._ytdlp_info = Adw.ActionRow(title="yt-dlp in use", subtitle="\u2026",
+        self._ytdlp_info = Adw.ActionRow(title=tr("yt-dlp in use"), subtitle="\u2026",
                                          subtitle_selectable=True)
         group.add(self._ytdlp_info)
         self._refresh_ytdlp_info()
@@ -622,7 +637,7 @@ class PreferencesDialog:
             self._set_yt_source(self._yt_sources[idx][0])
 
     def _pick_cookies_file(self, _btn):
-        fd = Gtk.FileDialog(title="Choose cookies.txt")
+        fd = Gtk.FileDialog(title=tr("Choose cookies.txt"))
 
         def done(d, res):
             try:
@@ -630,8 +645,8 @@ class PreferencesDialog:
             except GLib.Error:
                 return
             source = f"file:{f.get_path()}"
-            self._yt_sources.append((source, f"File: {f.get_basename()}"))
-            self._yt_row.get_model().append(f"File: {f.get_basename()}")
+            self._yt_sources.append((source, tr('File: {0}').format(str(f.get_basename()))))
+            self._yt_row.get_model().append(tr('File: {0}').format(str(f.get_basename())))
             self._yt_row.set_selected(len(self._yt_sources) - 1)
 
         fd.open(self.win, None, done)
@@ -673,7 +688,7 @@ class PreferencesDialog:
             self.win.engine.set_subtitle_font(desc.to_string())
 
     def _pick_folder(self, _btn):
-        fd = Gtk.FileDialog(title="Screenshot folder")
+        fd = Gtk.FileDialog(title=tr("Screenshot folder"))
         fd.set_initial_folder(Gio.File.new_for_path(self.win.settings["screenshot_dir"]))
 
         def done(d, res):
