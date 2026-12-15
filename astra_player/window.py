@@ -193,17 +193,31 @@ class PlayerWindow(Adw.ApplicationWindow):
     # =================================================================== UI
 
     def _build_ui(self):
+        self._localized_text = []
+        self._menu_buttons = {}
+
+        def localized(widget, **messages):
+            for prop, source in messages.items():
+                self._localized_text.append((widget, prop, source))
+                widget.set_property(prop, tr(source))
+            return widget
+
+        def bind_menu(widget, name):
+            self._menu_buttons[name] = widget
+            widget.set_menu_model(getattr(self, name))
+            return widget
+
         self.title_widget = Adw.WindowTitle(title="Astra Player", subtitle="")
         header = Adw.HeaderBar(title_widget=self.title_widget)
-        open_btn = Adw.SplitButton(icon_name="document-open-symbolic", tooltip_text=tr("Open files (Ctrl+O)"),
-                                   menu_model=self.open_menu)
+        open_btn = bind_menu(localized(Adw.SplitButton(icon_name="document-open-symbolic"),
+                                      tooltip_text="Open files (Ctrl+O)"), "open_menu")
         open_btn.set_action_name("win.open")
         header.pack_start(open_btn)
-        menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self.main_menu,
-                                  tooltip_text=tr("Menu"), primary=True)
+        menu_btn = bind_menu(localized(Gtk.MenuButton(icon_name="open-menu-symbolic", primary=True),
+                                      tooltip_text="Menu"), "main_menu")
         header.pack_end(menu_btn)
-        language_btn = Gtk.MenuButton(icon_name="preferences-desktop-locale-symbolic",
-                                      menu_model=self.language_menu, tooltip_text=tr("Language"))
+        language_btn = bind_menu(localized(Gtk.MenuButton(icon_name="preferences-desktop-locale-symbolic"),
+                                          tooltip_text="Language"), "language_menu")
         header.pack_end(language_btn)
 
         # Video area ---------------------------------------------------------
@@ -217,8 +231,8 @@ class PlayerWindow(Adw.ApplicationWindow):
         idle.append(Gtk.Image(icon_name="io.github.hafij.AstraPlayer", pixel_size=128,
                               css_classes=["idle-logo"]))
         idle.append(Gtk.Label(label="Astra Player", css_classes=["idle-title"]))
-        idle.append(Gtk.Label(label=tr("Drop media here, or press Ctrl+O to open files"),
-                              css_classes=["idle-hint"]))
+        idle.append(localized(Gtk.Label(css_classes=["idle-hint"]),
+                              label="Drop media here, or press Ctrl+O to open files"))
 
         audio = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                         halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
@@ -252,21 +266,21 @@ class PlayerWindow(Adw.ApplicationWindow):
                                       hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.playlist_count = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1, hexpand=True)
         phead = Gtk.Box(spacing=6, margin_start=10, margin_end=10, margin_top=8, margin_bottom=6)
-        phead.append(Gtk.Label(label=tr("Playlist"), css_classes=["heading"], xalign=0))
+        phead.append(localized(Gtk.Label(css_classes=["heading"], xalign=0), label="Playlist"))
         phead.append(self.playlist_count)
         ptools = Gtk.Box(spacing=2, margin_start=6, margin_end=6, margin_top=4, margin_bottom=6)
         for icon, tip, action in (
-                ("list-add-symbolic", tr("Add files"), "win.playlist-add"),
-                ("folder-new-symbolic", tr("Add folder"), "win.playlist-add-folder"),
-                ("list-remove-symbolic", tr("Remove selected"), "win.playlist-remove"),
-                ("edit-clear-all-symbolic", tr("Clear"), "win.playlist-clear"),
-                ("view-sort-ascending-symbolic", tr("Sort by name"), "win.playlist-sort"),
-                ("document-save-symbolic", tr("Export as M3U file"), "win.playlist-save"),
-                ("bookmark-new-symbolic", tr("Save queue to a saved playlist"), "win.save-queue"),
-                ("view-list-bullet-symbolic", tr("Saved playlists (Ctrl+B)"), "win.library")):
-            b = Gtk.Button(icon_name=icon, tooltip_text=tip, action_name=action,
-                           css_classes=["flat"], focus_on_click=False)
-            ptools.append(b)
+                ("list-add-symbolic", "Add files", "win.playlist-add"),
+                ("folder-new-symbolic", "Add folder", "win.playlist-add-folder"),
+                ("list-remove-symbolic", "Remove selected", "win.playlist-remove"),
+                ("edit-clear-all-symbolic", "Clear", "win.playlist-clear"),
+                ("view-sort-ascending-symbolic", "Sort by name", "win.playlist-sort"),
+                ("document-save-symbolic", "Export as M3U file", "win.playlist-save"),
+                ("bookmark-new-symbolic", "Save queue to a saved playlist", "win.save-queue"),
+                ("view-list-bullet-symbolic", "Saved playlists (Ctrl+B)", "win.library")):
+            button = Gtk.Button(icon_name=icon, action_name=action, css_classes=["flat"],
+                                focus_on_click=False)
+            ptools.append(localized(button, tooltip_text=tip))
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=300,
                         css_classes=["playlist-panel"])
         panel.append(phead)
@@ -305,60 +319,61 @@ class PlayerWindow(Adw.ApplicationWindow):
         seek_row.append(self.dur_label)
 
         def btn(icon, tip, action):
-            return Gtk.Button(icon_name=icon, tooltip_text=tip, action_name=action,
-                              css_classes=["flat", "ctl"], focus_on_click=False, focusable=False)
+            widget = Gtk.Button(icon_name=icon, action_name=action,
+                                css_classes=["flat", "ctl"], focus_on_click=False, focusable=False)
+            return localized(widget, tooltip_text=tip)
 
         def menu_btn(icon, tip, model):
-            return Gtk.MenuButton(icon_name=icon, tooltip_text=tip, menu_model=model,
-                                  css_classes=["flat", "ctl"], focus_on_click=False,
-                                  direction=Gtk.ArrowType.UP)
+            widget = Gtk.MenuButton(icon_name=icon, css_classes=["flat", "ctl"],
+                                    focus_on_click=False, direction=Gtk.ArrowType.UP)
+            return bind_menu(localized(widget, tooltip_text=tip), model)
 
-        self.play_btn = btn("media-playback-start-symbolic", tr("Play / pause (Space)"), "win.toggle")
+        self.play_btn = btn("media-playback-start-symbolic", "Play / pause (Space)", "win.toggle")
         self.play_btn.add_css_class("play")
         self.transport = Gtk.Box(spacing=4, css_classes=["transport"])
-        for w in (btn("astra-back10-symbolic", tr("Back 10 s"), "win.back10"),
-                  btn("media-skip-backward-symbolic", tr("Previous (Page Up)"), "win.previous"),
+        for w in (btn("astra-back10-symbolic", "Back 10 s", "win.back10"),
+                  btn("media-skip-backward-symbolic", "Previous (Page Up)", "win.previous"),
                   self.play_btn,
-                  btn("media-skip-forward-symbolic", tr("Next (Page Down)"), "win.next"),
-                  btn("astra-fwd10-symbolic", tr("Forward 10 s"), "win.fwd10")):
+                  btn("media-skip-forward-symbolic", "Next (Page Down)", "win.next"),
+                  btn("astra-fwd10-symbolic", "Forward 10 s", "win.fwd10")):
             self.transport.append(w)
 
-        self.repeat_btn = btn("media-playlist-repeat-symbolic", tr("Repeat (Ctrl+L)"), "win.repeat-cycle")
-        self.record_btn = btn("media-record-symbolic", tr("Record a portion (Ctrl+R)"), "win.record")
+        self.repeat_btn = btn("media-playlist-repeat-symbolic", "Repeat (Ctrl+L)", "win.repeat-cycle")
+        self.record_btn = btn("media-record-symbolic", "Record a portion (Ctrl+R)", "win.record")
         # The less used options live in the header (menus open downwards).
         self.extras = Gtk.Box(spacing=2)
-        for w in (btn("document-open-symbolic", tr("Open files (Ctrl+O)"), "win.open"),
-                  btn("folder-videos-symbolic", tr("Play a folder (Ctrl+F)"), "win.open-folder"),
+        for w in (btn("document-open-symbolic", "Open files (Ctrl+O)", "win.open"),
+                  btn("folder-videos-symbolic", "Play a folder (Ctrl+F)", "win.open-folder"),
                   self.record_btn,
-                  menu_btn("audio-x-generic-symbolic", tr("Audio"), self.audio_menu),
-                  menu_btn("applications-graphics-symbolic", tr("Video & filters"), self.video_menu)):
+                  menu_btn("audio-x-generic-symbolic", "Audio", "audio_menu"),
+                  menu_btn("applications-graphics-symbolic", "Video & filters", "video_menu")):
             if isinstance(w, Gtk.MenuButton):
                 w.set_direction(Gtk.ArrowType.DOWN)
             self.extras.append(w)
 
         self.info_label = Gtk.Label(css_classes=["badge-info"], ellipsize=3, max_width_chars=28)
         self.start_box = Gtk.Box(spacing=2)
-        self.start_box.append(btn("media-playback-stop-symbolic", tr("Stop (F4)"), "win.stop"))
+        self.start_box.append(btn("media-playback-stop-symbolic", "Stop (F4)", "win.stop"))
         # The most used options stay on the dock: subtitles, speed, playlist, repeat, PiP.
-        self.speed_btn = Gtk.MenuButton(tooltip_text=tr("Speed (C / X / Z)"), menu_model=self.speed_menu,
-                                        direction=Gtk.ArrowType.UP, always_show_arrow=False,
-                                        css_classes=["flat", "ctl", "speed-chip"], focus_on_click=False)
+        speed_button = Gtk.MenuButton(direction=Gtk.ArrowType.UP, always_show_arrow=False,
+                                      css_classes=["flat", "ctl", "speed-chip"], focus_on_click=False)
+        self.speed_btn = bind_menu(localized(speed_button, tooltip_text="Speed (C / X / Z)"), "speed_menu")
         self.speed_label = Gtk.Label(label="1×", css_classes=["numeric"])
         self.speed_btn.set_child(self.speed_label)
         self.quick = Gtk.Box(spacing=2, css_classes=["quick"])
         self.quick.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["quick-sep"],
                                         margin_start=4, margin_end=4, margin_top=8, margin_bottom=8))
-        self.subs_btn = menu_btn("media-view-subtitles-symbolic", tr("Subtitles"), self.subtitle_menu)
+        self.subs_btn = menu_btn("media-view-subtitles-symbolic", "Subtitles", "subtitle_menu")
         for w in (self.subs_btn,
                   self.speed_btn,
-                  btn("view-list-symbolic", tr("Playlist (F6)"), "win.show-playlist"),
+                  btn("view-list-symbolic", "Playlist (F6)", "win.show-playlist"),
                   self.repeat_btn,
-                  btn("astra-pip-symbolic", tr("Picture in picture (Ctrl+P)"), "win.pip")):
+                  btn("astra-pip-symbolic", "Picture in picture (Ctrl+P)", "win.pip")):
             self.quick.append(w)
         self.start_box.append(self.quick)
         self.start_box.append(self.info_label)
 
-        self.mute_btn = btn("audio-volume-high-symbolic", tr("Mute (M)"), "win.mute")
+        self.mute_btn = btn("audio-volume-high-symbolic", "Mute (M)", "win.mute")
         self.volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 200, 1)
         self.volume.set_draw_value(False)
         self.volume.set_size_request(110, -1)
@@ -367,7 +382,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.volume.set_value(self.engine.volume * 100)
         self.volume.connect("value-changed", self._on_volume_scale)
         self.vol_label = Gtk.Label(css_classes=["time", "numeric"], width_chars=4)
-        self.fs_btn = btn("view-fullscreen-symbolic", tr("Fullscreen (Enter)"), "win.fullscreen")
+        self.fs_btn = btn("view-fullscreen-symbolic", "Fullscreen (Enter)", "win.fullscreen")
         end_box = Gtk.Box(spacing=2)
         for w in (self.mute_btn, self.volume, self.vol_label, self.fs_btn):
             end_box.append(w)
@@ -413,7 +428,7 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     # ================================================================ menus
 
-    def _build_menus(self):
+    def _build_menus(self, folder_subs=None, sub2_files=None):
         def item(label, action, target=None):
             it = Gio.MenuItem.new(label, None)
             it.set_action_and_target_value(action, target)
@@ -487,12 +502,17 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.sub_tracks = Gio.Menu()
         self.subtitle_menu = Gio.Menu()
         self.subtitle_menu.append_section(tr("Subtitle track"), self.sub_tracks)
-        self.folder_subs = Gio.Menu()
+        self.folder_subs = Gio.Menu() if folder_subs is None else folder_subs
+        if self.folder_subs.get_n_items() == 1:
+            action = self.folder_subs.get_item_attribute_value(0, Gio.MENU_ATTRIBUTE_ACTION, None)
+            if action and action.get_string() == "win.noop":
+                self.folder_subs.remove_all()
+                self.folder_subs.append(tr("(none found)"), "win.noop")
         self.subtitle_menu.append_section(tr("Subtitle files in this folder"), self.folder_subs)
         sec = Gio.Menu()
         sec.append(tr("Load subtitle file…"), "win.load-subtitle")
         sec.append(tr("Show subtitles"), "win.subs-visible")
-        self.sub2_files = Gio.Menu()
+        self.sub2_files = Gio.Menu() if sub2_files is None else sub2_files
         sub2 = Gio.Menu()
         sub2.append_section(None, self.sub2_files)
         s2 = Gio.Menu()
@@ -609,7 +629,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             it.set_action_and_target_value("win.audio-track", GLib.Variant.new_int32(i))
             self.audio_tracks.append_item(it)
         self.sub_tracks.remove_all()
-        it = Gio.MenuItem.new("Off", None)
+        it = Gio.MenuItem.new(tr("Off"), None)
         it.set_action_and_target_value("win.sub-track", GLib.Variant.new_int32(-1))
         self.sub_tracks.append_item(it)
         for i, label in enumerate(self.engine.subtitle_tracks()):
@@ -737,7 +757,24 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.settings["interface_language"] = code
         self.settings.save()
         action.set_state(value)
-        self.toast(tr("Restart Astra Player to apply"))
+        self.app.set_interface_language(code)
+        self._refresh_interface_language()
+
+    def _refresh_interface_language(self):
+        # Keep the engine, paintable, media widgets, and input controllers intact.
+        # Subtitle file menus can be reused without touching the filesystem.
+        folder_subs, sub2_files = self.folder_subs, self.sub2_files
+        self._build_menus(folder_subs, sub2_files)
+        for name, button in self._menu_buttons.items():
+            button.set_menu_model(getattr(self, name))
+        for widget, prop, source in self._localized_text:
+            widget.set_property(prop, tr(source))
+        self._refresh_recent()
+        self._refresh_tracks()
+        self._update_playlist_count()
+        self._update_repeat_ui()
+        self.fs_btn.set_tooltip_text(tr("Leave fullscreen (Esc)") if self.is_fullscreen()
+                                     else tr("Fullscreen (Enter)"))
 
     def _act_bool(self, name, setter):
         def change(action, value):
@@ -1349,6 +1386,9 @@ class PlayerWindow(Adw.ApplicationWindow):
             if i == self.playlist.index:
                 lbrow.add_css_class("current")
             self.listbox.append(lbrow)
+        self._update_playlist_count()
+
+    def _update_playlist_count(self):
         n = len(self.playlist)
         self.playlist_count.set_label((tr('{0} item') if n == 1 else tr('{0} items')).format(n))
 
@@ -1846,7 +1886,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         mode = self.settings["loop_mode"]
         icon, label = self.REPEAT_UI[mode]
         self.repeat_btn.set_icon_name(icon)
-        self.repeat_btn.set_tooltip_text(tr('{0} (Ctrl+L to change)').format(str(label)))
+        self.repeat_btn.set_tooltip_text(tr('{0} (Ctrl+L to change)').format(tr(label)))
         if mode == "none":
             self.repeat_btn.remove_css_class("active-toggle")
         else:

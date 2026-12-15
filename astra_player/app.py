@@ -36,9 +36,7 @@ class AstraApp(Adw.Application):
         Adw.Application.do_startup(self)
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         self.settings = Settings()
-        i18n.configure(self.settings["interface_language"])
-        direction = Gtk.TextDirection.RTL if i18n.language == "ar" else Gtk.TextDirection.LTR
-        Gtk.Widget.set_default_direction(direction)
+        self.set_interface_language(self.settings["interface_language"])
         set_hardware_decoding(self.settings["hardware_decoding"])
 
         display = Gdk.Display.get_default()
@@ -59,6 +57,11 @@ class AstraApp(Adw.Application):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
             self.add_action(act)
+
+    def set_interface_language(self, code):
+        i18n.configure(code)
+        direction = Gtk.TextDirection.RTL if i18n.language == "ar" else Gtk.TextDirection.LTR
+        Gtk.Widget.set_default_direction(direction)
 
     def _ensure_window(self):
         if self.window is None:

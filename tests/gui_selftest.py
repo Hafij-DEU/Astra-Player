@@ -19,6 +19,8 @@ from gi.repository import GLib  # noqa: E402
 
 from astra_player import whisper, youtube  # noqa: E402
 from astra_player.app import AstraApp  # noqa: E402
+from astra_player.dialogs import PreferencesDialog  # noqa: E402
+from astra_player.i18n import LANGUAGES  # noqa: E402
 from astra_player.playlist import path_to_uri  # noqa: E402
 from astra_player.shaders import SHADERS  # noqa: E402
 
@@ -76,6 +78,58 @@ def pump(seconds):
     wait_for(None, lambda: False, seconds)
 
 
+def language_checks(win):
+    from gi.repository import Adw, Gtk
+
+    def descendants(widget):
+        yield widget
+        child = widget.get_first_child()
+        while child is not None:
+            yield from descendants(child)
+            child = child.get_next_sibling()
+
+    original_language = win.settings["interface_language"]
+    engine, picture = win.engine, win.picture
+    pipeline, uri = engine.playbin, engine.uri
+    paintable, base_time = picture.get_paintable(), pipeline.get_base_time()
+    position = engine.position() or 0
+    states = []
+    handler = engine.connect("state-changed", lambda _engine, playing: states.append(playing))
+    preferences = None
+    try:
+        button = win._menu_buttons["language_menu"]
+        button.popup()
+        pump(0.15)
+        button.activate_action("win.interface-language", GLib.Variant.new_string("es"))
+        button.popdown()
+        check("title-bar language changes immediately",
+              win._menu_buttons["language_menu"].get_tooltip_text() == "Idioma"
+              and win._menu_buttons["main_menu"].get_tooltip_text() == "Menú")
+        preferences = PreferencesDialog(win)
+        preferences.present()
+        picker = next(row for row in descendants(preferences.dialog)
+                      if isinstance(row, Adw.ComboRow) and row.get_title() == "Idioma")
+        picker.set_selected(list(LANGUAGES).index("ar"))
+        def arabic_preferences_visible():
+            dialog = win.get_visible_dialog()
+            return dialog is not None and any(isinstance(row, Adw.ComboRow) and row.get_title() == "اللغة"
+                                              for row in descendants(dialog))
+
+        check("open Preferences refreshes in Arabic", wait_for(win, arabic_preferences_visible)
+              and Gtk.Widget.get_default_direction() == Gtk.TextDirection.RTL)
+        check("changing language preserves ongoing playback",
+              wait_for(win, lambda: (engine.position() or 0) > position + 0.3)
+              and engine.playing and False not in states and pipeline.get_base_time() == base_time
+              and win.engine is engine and engine.uri == uri and engine.playbin is pipeline
+              and win.picture is picture and picture.get_paintable() == paintable)
+    finally:
+        dialog = win.get_visible_dialog()
+        if preferences and isinstance(dialog, Adw.PreferencesDialog):
+            dialog.close()
+        win.lookup_action("interface-language").activate(GLib.Variant.new_string(original_language))
+        engine.disconnect(handler)
+
+
 def scenario(app):
     win = app.window
     e = win.engine
@@ -89,6 +143,8 @@ def scenario(app):
     check("two audio tracks", len(e.audio_tracks()) == 2, str(e.audio_tracks()))
     check("external subtitle auto-loaded", len(e.subtitle_tracks()) >= 1, str(e.subtitle_tracks()))
     check("video size 640x360", e.video_size() == (640, 360), str(e.video_size()))
+    if e.playing:
+        language_checks(win)
 
     win.seek_by(10)
     check("seek +10 s", wait_for(win, lambda: (e.position() or 0) >= 9.5), f"pos={e.position()}")

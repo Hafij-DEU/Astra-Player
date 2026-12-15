@@ -347,6 +347,7 @@ class PreferencesDialog:
         self.win = win
         s = win.settings
         dlg = Adw.PreferencesDialog(title=tr("Preferences"))
+        self._language_change_id = None
 
         page = Adw.PreferencesPage(title=tr("General"), icon_name="preferences-system-symbolic")
         languages = Adw.PreferencesGroup(title=tr("Language"))
@@ -362,8 +363,11 @@ class PreferencesDialog:
             choice = row.get_selected()
             if choice >= len(choices):
                 return
-            win.lookup_action("interface-language").activate(GLib.Variant.new_string(choices[choice]))
-            row.set_subtitle(tr("Restart Astra Player to apply"))
+            if self._language_change_id is not None:
+                GLib.source_remove(self._language_change_id)
+                self._language_change_id = None
+            if choices[choice] != s["interface_language"]:
+                self._language_change_id = GLib.idle_add(self._reopen_in_language, choices[choice])
 
         picker.connect("notify::selected", change_language)
         languages.add(picker)
@@ -407,7 +411,24 @@ class PreferencesDialog:
         dlg.add(page)
         dlg.add(self._look_page())
         self.dialog = dlg
-        dlg.connect("closed", lambda _d: s.save())
+        dlg.connect("closed", lambda _dialog: s.save())
+
+    def _reopen_in_language(self, code):
+        # Let the combo row and its popover finish closing before replacing the dialog.
+        self._language_change_id = None
+        def reopen():
+            if self.win.get_visible():
+                self.win.lookup_action("interface-language").activate(GLib.Variant.new_string(code))
+                PreferencesDialog(self.win).present()
+            return GLib.SOURCE_REMOVE
+
+        def closed(dialog):
+            dialog.disconnect(handler)
+            GLib.idle_add(reopen)
+
+        handler = self.dialog.connect("closed", closed)
+        self.dialog.close()
+        return GLib.SOURCE_REMOVE
 
     def _look_page(self):
         """Look: the window theme. The Lumina rows (style, colours, the system
