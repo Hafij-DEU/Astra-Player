@@ -11,7 +11,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
-from .i18n import tr
+from .i18n import LANGUAGES, tr
 
 from . import dialogs, export, whisper, youtube
 from .engine import FLIP_METHODS, Engine, discover
@@ -202,6 +202,9 @@ class PlayerWindow(Adw.ApplicationWindow):
         menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=self.main_menu,
                                   tooltip_text=tr("Menu"), primary=True)
         header.pack_end(menu_btn)
+        language_btn = Gtk.MenuButton(icon_name="preferences-desktop-locale-symbolic",
+                                      menu_model=self.language_menu, tooltip_text=tr("Language"))
+        header.pack_end(language_btn)
 
         # Video area ---------------------------------------------------------
         self.picture = Gtk.Picture(paintable=self.engine.paintable, hexpand=True, vexpand=True,
@@ -415,6 +418,11 @@ class PlayerWindow(Adw.ApplicationWindow):
             it = Gio.MenuItem.new(label, None)
             it.set_action_and_target_value(action, target)
             return it
+
+        self.language_menu = Gio.Menu()
+        for code, name in LANGUAGES.items():
+            label = name if code else tr(name)
+            self.language_menu.append_item(item(label, "win.interface-language", GLib.Variant.new_string(code)))
 
         self.recent_menu = Gio.Menu()
         self.open_menu = Gio.Menu()
@@ -702,6 +710,9 @@ class PlayerWindow(Adw.ApplicationWindow):
         add("fwd10", simple(lambda: self.seek_by(10)))
         add("clock", self._act_clock, "s", GLib.Variant.new_string(self.settings["show_clock"]))
         add("media-info", simple(self.show_media_info))
+        language = self.settings["interface_language"]
+        add("interface-language", self._act_interface_language, "s",
+            GLib.Variant.new_string(language if language in LANGUAGES else ""))
         add("preferences", simple(lambda: dialogs.PreferencesDialog(self).present()))
         add("shortcuts", simple(lambda: dialogs.show_shortcuts(self)))
         add("playlist-add", simple(lambda: self.open_files_dialog(append=True)))
@@ -718,6 +729,15 @@ class PlayerWindow(Adw.ApplicationWindow):
         add("export-ab", simple(self.export_ab))
         add("export-cancel", simple(self.cancel_export)).set_enabled(False)
         self._update_repeat_ui()
+
+    def _act_interface_language(self, action, value):
+        code = value.get_string()
+        if code not in LANGUAGES or code == self.settings["interface_language"]:
+            return
+        self.settings["interface_language"] = code
+        self.settings.save()
+        action.set_state(value)
+        self.toast(tr("Restart Astra Player to apply"))
 
     def _act_bool(self, name, setter):
         def change(action, value):

@@ -359,8 +359,10 @@ class PreferencesDialog:
         picker.set_selected(choices.index(selected) if selected in choices else 0)
 
         def change_language(row, _property):
-            s["interface_language"] = choices[row.get_selected()]
-            s.save()
+            choice = row.get_selected()
+            if choice >= len(choices):
+                return
+            win.lookup_action("interface-language").activate(GLib.Variant.new_string(choices[choice]))
             row.set_subtitle(tr("Restart Astra Player to apply"))
 
         picker.connect("notify::selected", change_language)
