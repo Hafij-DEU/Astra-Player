@@ -44,7 +44,7 @@ def have_ytdlp():
 # ---------------------------------------------------------------- yt-dlp
 #
 # YouTube changes often and an old yt-dlp is a common reason for failures, so
-# Astra Player can keep its own copy: the official zipapp from yt-dlp's GitHub
+# Reefora Player can keep its own copy: the official zipapp from yt-dlp's GitHub
 # releases, checked against the release's SHA2-256SUMS. It is only downloaded
 # after the user agrees (Preferences › YouTube, or the sign-in dialog), and
 # then updated weekly in the background while "Keep yt-dlp up to date" is on.

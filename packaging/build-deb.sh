@@ -34,6 +34,11 @@ chmod 755 "$STAGE/usr/bin/astra-player"
 install -m 644 "$ROOT/data/io.github.hafij.AstraPlayer.desktop" "$STAGE/usr/share/applications/"
 install -m 644 "$ROOT/astra_player/icons/hicolor/scalable/apps/io.github.hafij.AstraPlayer.svg" \
   "$STAGE/usr/share/icons/hicolor/scalable/apps/"
+# The SVG holds the picture as pixels, so the small sizes ship ready-made.
+for size in 16x16 22x22 24x24 32x32; do
+  install -Dm 644 "$ROOT/astra_player/icons/hicolor/$size/apps/io.github.hafij.AstraPlayer.png" \
+    "$STAGE/usr/share/icons/hicolor/$size/apps/io.github.hafij.AstraPlayer.png"
+done
 install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/$PKG/"
 install -m 644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/$PKG/copyright"
 
@@ -56,7 +61,8 @@ Recommends: gstreamer1.0-plugins-extra, gstreamer1.0-pipewire, yt-dlp, whisper.c
 Suggests: libggml0-backend-vulkan
 Homepage: https://github.com/Hafij-DEU/Astra-Player
 Description: free media player with every codec built in
- Astra Player is a PotPlayer-style video and music player for Linux.
+ Reefora Player (formerly Astra Player) is a PotPlayer-style video and
+ music player for Linux.
  It plays nearly every format through FFmpeg (gst-libav) and GStreamer:
  H.264, HEVC, AV1, VP9, MPEG-2, VC-1, ProRes, AAC, AC-3, E-AC-3, DTS,
  TrueHD, FLAC, Opus and more, in MKV, MP4, AVI, TS, WebM and others.

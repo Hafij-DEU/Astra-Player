@@ -23,7 +23,7 @@ DEFAULTS = {
     "auto_load_subtitles": True,
     "auto_add_folder": True,
     "subtitle_font": "Sans Bold 24",
-    "screenshot_dir": str(Path.home() / "Pictures" / "Astra Player"),
+    "screenshot_dir": str(Path.home() / "Pictures" / "Astra Player"),  # the folder keeps its first name
     "seek_short": 5,
     "seek_long": 30,
     "hardware_decoding": True,
@@ -46,7 +46,7 @@ DEFAULTS = {
     "whisper_translate": False,
     "whisper_gpu": False,
     "youtube_cookies": "",  # "" | browser spec | "file:/path/cookies.txt"
-    "ytdlp_managed": False,  # use and update Astra Player's own yt-dlp
+    "ytdlp_managed": False,  # use and update Reefora Player's own yt-dlp
     "ytdlp_last_check": 0.0,  # time of the last update check
     "ytdlp_offered": False,  # the "get yt-dlp" dialog was shown once
 }

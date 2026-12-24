@@ -253,7 +253,7 @@ class LibraryDialog:
             self.toast(tr('Deleted “{0}”').format(str(pl.name)))
 
         _confirm(self.dialog, "Delete playlist?",
-                 f"“{pl.name}” and its {len(pl.items)} items will be removed from Astra Player. "
+                 f"“{pl.name}” and its {len(pl.items)} items will be removed from Reefora Player. "
                  "Your video files are not touched.", "Delete", done)
 
     def remove_item(self, pid, index):

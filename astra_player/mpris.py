@@ -108,7 +108,7 @@ class Mpris:
             "CanQuit": GLib.Variant("b", True),
             "CanRaise": GLib.Variant("b", True),
             "HasTrackList": GLib.Variant("b", False),
-            "Identity": GLib.Variant("s", "Astra Player"),
+            "Identity": GLib.Variant("s", "Reefora Player"),
             "DesktopEntry": GLib.Variant("s", "io.github.hafij.AstraPlayer"),
             "SupportedUriSchemes": GLib.Variant("as", ["file", "http", "https", "rtsp", "rtmp", "mms"]),
             "SupportedMimeTypes": GLib.Variant("as", ["video/mp4", "video/x-matroska", "audio/mpeg",

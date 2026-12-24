@@ -64,7 +64,7 @@ DEFAULT = {"effect": "STRONG", "material": "GLASS", "style": "FROSTED", "opacity
            "lumina": "CALM", "lumina-colours": "AURORA", "lumina-colour": "#8b5cf6", "lumina-intensity": 70}
 OFF = dict(DEFAULT, effect="OFF", opacity=100)
 PLANNER_SPEC = dict(DEFAULT, style="PLANNER", opacity=100, glare=False, shadow=True)
-CHOICES = (("follow", "Follow Harbor Settings"), ("planner", "Lumina Glass"),
+CHOICES = (("follow", "Follow Reefora Settings"), ("planner", "Lumina Glass"),
            ("normal", "Normal"))
 # Old one-word file contents, still understood (any case).
 LEGACY = {"off": OFF,

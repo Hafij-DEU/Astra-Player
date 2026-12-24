@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="astra_player/icons/hicolor/scalable/apps/io.github.hafij.AstraPlayer.svg" width="96" alt="Astra Player icon">
+<img src="astra_player/icons/hicolor/scalable/apps/io.github.hafij.AstraPlayer.svg" width="96" alt="Reefora Player icon">
 
-# Astra Player
+# Reefora Player
+
+*Formerly Astra Player.*
 
 **A free, PotPlayer-style media player for Linux.**<br>
 No ads. No account. No subscription. No codec packs to hunt for later.
@@ -19,11 +21,11 @@ No ads. No account. No subscription. No codec packs to hunt for later.
 [YouTube help](#youtube) ·
 [Android app](https://github.com/Hafij-DEU/astra-player-android)
 
-<img src="docs/screenshots/player.png" alt="Astra Player playing a video with subtitles and a clock" width="860">
+<img src="docs/screenshots/player.png" alt="Reefora Player playing a video with subtitles and a clock" width="860">
 
 </div>
 
-## Why Astra Player
+## Why Reefora Player
 
 - **Every codec on install.** H.264, HEVC, AV1, VP9, ProRes, DTS, TrueHD and
   more come in with the package dependencies. VA-API hardware decoding is used
@@ -43,13 +45,13 @@ Download the latest `.deb` from
 install it with apt, which also pulls in every codec:
 
 ```bash
-sudo apt install ./astra-player_1.7.6_all.deb
+sudo apt install ./astra-player_1.11.0_all.deb
 ```
 
 **Requirements:** a Debian or Ubuntu system with Python 3.10+, GTK 4.14+ and
 libadwaita 1.5+. Developed and tested on Ubuntu 26.04.
 
-After that, Astra Player checks GitHub once a day and offers one-click
+After that, Reefora Player checks GitHub once a day and offers one-click
 updates. Turn this off in Preferences.
 
 <details>
@@ -84,7 +86,7 @@ extras.
 
 </details>
 
-*Upgrading from Kiln Player?* Astra Player replaces the `kiln-player` package
+*Upgrading from Kiln Player?* Reefora Player (package `astra-player`) replaces the `kiln-player` package
 and keeps your settings, resume points and Whisper models.
 
 ## Features
@@ -195,12 +197,12 @@ Press **F1** in the app for the full list. The most used:
 <summary><b>“Sign in to confirm you’re not a bot”</b></summary>
 
 YouTube sometimes rate-limits a connection (HTTP 429) and then refuses
-anonymous playback. Astra Player then asks once whether it may use your
+anonymous playback. Reefora Player then asks once whether it may use your
 YouTube login from a browser on this computer: Brave, Chrome, Chromium, Edge,
 Firefox, Opera or Vivaldi, including Snap and Flatpak installs. Pick one and
 press **Allow**, and the video starts again where it was.
 
-- If that browser isn't signed in, Astra Player tries your other browsers and
+- If that browser isn't signed in, Reefora Player tries your other browsers and
   remembers the one that works.
 - yt-dlp reads the cookies on this computer and sends them only to YouTube.
 - Nothing is read before you allow it. Change the choice, turn it off, or use
@@ -213,7 +215,7 @@ Chrome-based browsers keep their cookie key in the GNOME keyring, which
 yt-dlp opens with the `secretstorage` Python module:
 
 ```bash
-sudo apt install python3-secretstorage      # apt yt-dlp and Astra Player's own copy
+sudo apt install python3-secretstorage      # apt yt-dlp and Reefora Player's own copy
 pipx inject yt-dlp secretstorage            # a pipx yt-dlp
 ```
 
@@ -224,7 +226,7 @@ pipx inject yt-dlp secretstorage            # a pipx yt-dlp
 
 YouTube changes often, and an old yt-dlp is a common reason for playback to
 fail. Turn on Preferences › YouTube › *Keep yt-dlp up to date* (or tick the
-box in the sign-in dialog). Astra Player then:
+box in the sign-in dialog). Reefora Player then:
 
 1. Asks first, showing the size (about 3 MB).
 2. Downloads the official yt-dlp from
@@ -233,7 +235,7 @@ box in the sign-in dialog). Astra Player then:
 4. Keeps it in `~/.local/share/astra-player/bin` and looks for a new release
    once a week.
 
-Astra Player picks the yt-dlp best able to play YouTube: one that can solve
+Reefora Player picks the yt-dlp best able to play YouTube: one that can solve
 YouTube's JavaScript challenges and open the browser keyring. It uses Node.js,
 Deno, Bun or QuickJS for the challenges, whichever is installed.
 
@@ -256,7 +258,7 @@ Without root, the Python binding works too:
 pip install --user --break-system-packages pywhispercpp
 ```
 
-The first time you generate subtitles, Astra Player asks before it fetches the
+The first time you generate subtitles, Reefora Player asks before it fetches the
 chosen model from huggingface.co and shows the size. Models are checked
 against their SHA-256 and kept in `~/.local/share/astra-player/models`. Audio
 is extracted with `ffmpeg` when installed, otherwise with GStreamer.
@@ -265,7 +267,7 @@ is extracted with `ffmpeg` when installed, otherwise with GStreamer.
 
 ## Privacy
 
-Astra Player has no telemetry and no account. It connects to the internet
+Reefora Player has no telemetry and no account. It connects to the internet
 only for:
 
 - media you open from a URL or YouTube,
@@ -300,7 +302,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 
 The GUI end-to-end test generates its own media with `ffmpeg` and drives a
 real window on a private X server. `dbus-run-session` keeps it from handing
-off to an Astra Player already open on your desktop:
+off to an Reefora Player already open on your desktop:
 
 ```bash
 Xvfb :77 -screen 0 1280x800x24 &
@@ -313,7 +315,7 @@ or the WAV file named by `ASTRA_SPEECH_WAV`. The tests never download a model.
 
 ## Related
 
-- [Astra Player for Android](https://github.com/Hafij-DEU/astra-player-android):
+- [Reefora Player for Android](https://github.com/Hafij-DEU/astra-player-android):
   the same player for phones, with YouTube search and streaming.
 
 ## Credits and license
@@ -324,11 +326,11 @@ Built on [GStreamer](https://gstreamer.freedesktop.org/),
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) for streams and
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech recognition.
 
-Astra Player is an independent project. It is not affiliated with PotPlayer or its
+Reefora Player is an independent project. It is not affiliated with PotPlayer or its
 developers and contains none of their code.
 
 Released under **GPL-3.0-or-later**. See [LICENSE](LICENSE). Copyright © 2026 Md. Hafijur Rahman.
 
 This app was generated with AI. Developer support may not be available.
 
-Astra Player is a general-purpose media player. Users are responsible for complying with the terms of service and copyright of the content they play or download. It is not affiliated with any website.
+Reefora Player is a general-purpose media player. Users are responsible for complying with the terms of service and copyright of the content they play or download. It is not affiliated with any website.

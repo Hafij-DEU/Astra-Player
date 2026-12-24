@@ -184,7 +184,7 @@ def _mb(n):
 def confirm_ytdlp_download(win, reason, on_yes, on_no=None):
     """Ask before fetching yt-dlp; nothing is downloaded unless the user agrees."""
     def body(size, exact):
-        return (f"{reason}Astra Player can download the official yt-dlp "
+        return (f"{reason}Reefora Player can download the official yt-dlp "
                 f"({'' if exact else 'about '}{_mb(size)}) from github.com/yt-dlp/yt-dlp, check it "
                 f"against the release checksums and keep it in {youtube.MANAGED_DIR}. It then "
                 f"looks for a new version once a week, because YouTube changes often.\n\n"
@@ -231,7 +231,7 @@ def youtube_consent(win, browsers, offer_ytdlp, on_allow):
     def body(i):
         return (f"YouTube needs a sign-in for this connection. Use your YouTube login from "
                 f"{labels[i]}?\n\nyt-dlp reads that browser\u2019s cookies on this computer and "
-                f"sends them only to YouTube. If that browser isn\u2019t signed in, Astra Player "
+                f"sends them only to YouTube. If that browser isn\u2019t signed in, Reefora Player "
                 f"tries your other browsers. You can change this in Preferences \u203a YouTube.")
 
     dlg = Adw.AlertDialog(heading=tr("Sign in to YouTube?"), body=body(0))
@@ -259,7 +259,7 @@ def youtube_consent(win, browsers, offer_ytdlp, on_allow):
 
 def whisper_missing(win):
     dlg = Adw.AlertDialog(heading=tr("Speech engine not installed"),
-                          body=tr("Astra Player uses whisper.cpp to turn speech into subtitles offline."))
+                          body=tr("Reefora Player uses whisper.cpp to turn speech into subtitles offline."))
     hint = Gtk.Label(label=whisper.install_hint(), selectable=True, xalign=0, wrap=True,
                      css_classes=["monospace"])
     dlg.set_extra_child(hint)
@@ -433,7 +433,7 @@ class PreferencesDialog:
     def _look_page(self):
         """Look: the window theme. The Lumina rows (style, colours, the system
         accent or a picked colour, intensity) are the shared per-app glass keys
-        Harbor Settings edits too; they show only while Lumina is on."""
+        Reefora Settings edits too; they show only while Lumina is on."""
         from . import planner_glass as pg
         from .look import MODES, AstraLook
         look = self.win.app.look
@@ -446,7 +446,7 @@ class PreferencesDialog:
         page.add(group)
 
         lum = Adw.PreferencesGroup(title=tr("Lumina Glass options"), description=tr("Shown while the theme is Lumina Glass. "
-                                   "Harbor Settings can set the same globally or for Astra."))
+                                   "Reefora Settings can set the same globally or for Reefora Player."))
         spec = look.spec
         style_keys = ["CALM", "COLOURFUL"]
         style = Adw.ComboRow(title=tr("Look"), model=Gtk.StringList.new(["Calm glass", "Colourful"]))
@@ -476,7 +476,7 @@ class PreferencesDialog:
         strength.add_suffix(scale)
         lum.add(strength)
         mode_keys = [k for k, _ in MODES]
-        mode = Adw.ComboRow(title=tr("Light or dark"), subtitle=tr("Calm glass keeps Astra dark"),
+        mode = Adw.ComboRow(title=tr("Light or dark"), subtitle=tr("Calm glass keeps Reefora Player dark"),
                             model=Gtk.StringList.new([v for _, v in MODES]))
         mode.set_selected(mode_keys.index(look.mode))
         lum.add(mode)
@@ -600,7 +600,7 @@ class PreferencesDialog:
         self._ytdlp_busy = False
         self._ytdlp_row = Adw.SwitchRow(
             title=tr("Keep yt-dlp up to date"), active=self.win.settings["ytdlp_managed"],
-            subtitle=tr('Use Astra Player’s own copy from github.com/yt-dlp (about {0} MB), checked weekly').format(format(youtube.MANAGED_SIZE / 1e6, '.0f')))
+            subtitle=tr('Use Reefora Player’s own copy from github.com/yt-dlp (about {0} MB), checked weekly').format(format(youtube.MANAGED_SIZE / 1e6, '.0f')))
         self._ytdlp_row.connect("notify::active", self._ytdlp_toggled)
         group.add(self._ytdlp_row)
         self._ytdlp_info = Adw.ActionRow(title=tr("yt-dlp in use"), subtitle="\u2026",
@@ -646,7 +646,7 @@ class PreferencesDialog:
             self._ytdlp_busy = False
 
         win.get_ytdlp(lambda ok: self._refresh_ytdlp_info() if ok else revert(),
-                      reason="Astra Player will use its own yt-dlp instead of the one installed "
+                      reason="Reefora Player will use its own yt-dlp instead of the one installed "
                              "on the system. ")
 
     def _set_yt_source(self, source):

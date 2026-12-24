@@ -134,7 +134,7 @@ def _single_codec_master(url):
 
 class PlayerWindow(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Astra Player", default_width=1100, default_height=660)
+        super().__init__(application=app, title="Reefora Player", default_width=1100, default_height=660)
         self.app = app
         self.settings = app.settings
         self.engine = Engine()
@@ -207,7 +207,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             widget.set_menu_model(getattr(self, name))
             return widget
 
-        self.title_widget = Adw.WindowTitle(title="Astra Player", subtitle="")
+        self.title_widget = Adw.WindowTitle(title="Reefora Player", subtitle="")
         header = Adw.HeaderBar(title_widget=self.title_widget)
         open_btn = bind_menu(localized(Adw.SplitButton(icon_name="document-open-symbolic"),
                                       tooltip_text="Open files (Ctrl+O)"), "open_menu")
@@ -230,7 +230,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                        halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         idle.append(Gtk.Image(icon_name="io.github.hafij.AstraPlayer", pixel_size=128,
                               css_classes=["idle-logo"]))
-        idle.append(Gtk.Label(label="Astra Player", css_classes=["idle-title"]))
+        idle.append(Gtk.Label(label="Reefora Player", css_classes=["idle-title"]))
         idle.append(localized(Gtk.Label(css_classes=["idle-hint"]),
                               label="Drop media here, or press Ctrl+O to open files"))
 
@@ -607,7 +607,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         sec.append(tr("Preferences"), "win.preferences")
         sec.append(tr("Keyboard shortcuts"), "win.shortcuts")
         sec.append(tr("What’s new"), "app.whats-new")
-        sec.append(tr("About Astra Player"), "app.about")
+        sec.append(tr("About Reefora Player"), "app.about")
         sec.append(tr("Quit"), "app.quit")
         self.main_menu.append_section(None, sec)
 
@@ -1160,7 +1160,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self._refresh_playlist()
         self.title_widget.set_title(entry.title)
         self.title_widget.set_subtitle(f"{idx + 1} / {len(self.playlist)}")
-        self.set_title(tr('{0} - Astra Player').format(str(entry.title)))
+        self.set_title(tr('{0} - Reefora Player').format(str(entry.title)))
         self.audio_title.set_label(entry.title)
         self.audio_sub.set_label("")
         self.engine.subtitle_delay = 0
@@ -1408,7 +1408,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.stop()
         self.playlist.clear()
         self._refresh_playlist()
-        self.title_widget.set_title("Astra Player")
+        self.title_widget.set_title("Reefora Player")
         self.title_widget.set_subtitle("")
 
     def _playlist_sort(self):
@@ -1781,7 +1781,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     # -------------------------------------------------- managed yt-dlp
 
     def ytdlp_missing(self, then):
-        """No yt-dlp at all: offer Astra Player's own copy (asked once, then a toast)."""
+        """No yt-dlp at all: offer Reefora Player's own copy (asked once, then a toast)."""
         if not self.settings["ytdlp_offered"]:
             self.settings["ytdlp_offered"] = True
             self.get_ytdlp(lambda ok: then() if ok else None,
@@ -1794,7 +1794,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.toasts.add_toast(toast)
 
     def get_ytdlp(self, on_done=None, reason=""):
-        """Download Astra Player's own yt-dlp; asks first unless the caller already asked."""
+        """Download Reefora Player's own yt-dlp; asks first unless the caller already asked."""
         on_done = on_done or (lambda _ok: None)
         if reason:
             dialogs.confirm_ytdlp_download(self, reason, lambda: self._download_ytdlp(on_done),
@@ -2446,7 +2446,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         return False
 
     def _offer_update(self, version, deb_url, page_url):
-        toast = Adw.Toast(title=GLib.markup_escape_text(f"Astra Player {version.lstrip('v')} is available"),
+        toast = Adw.Toast(title=GLib.markup_escape_text(f"Reefora Player {version.lstrip('v')} is available"),
                           timeout=0, button_label=tr("Update"))
 
         def install(_t):
@@ -2457,7 +2457,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 if err:
                     self.toast(tr('Update failed: {0}').format(str(err)))
                 else:
-                    self.toast(tr('Updated to {0}. Restart Astra Player to use it.').format(str(version.lstrip('v'))))
+                    self.toast(tr('Updated to {0}. Restart Reefora Player to use it.').format(str(version.lstrip('v'))))
 
             updater.install_async(deb_url, done)
 

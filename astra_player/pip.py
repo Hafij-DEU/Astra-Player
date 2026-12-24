@@ -66,7 +66,7 @@ def _load_css():
 
 class PipWindow(Gtk.Window):
     def __init__(self, player):
-        super().__init__(application=player.app, title=tr("Astra Player — Picture in picture"),
+        super().__init__(application=player.app, title=tr("Reefora Player — Picture in picture"),
                          decorated=False, resizable=True, default_width=480, default_height=270,
                          css_classes=["pip-window"])
         _load_css()

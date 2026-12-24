@@ -30,7 +30,7 @@ class AstraApp(Adw.Application):
         self.settings = None
         self.window = None
         self.mpris = None
-        GLib.set_application_name("Astra Player")
+        GLib.set_application_name("Reefora Player")
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -43,7 +43,7 @@ class AstraApp(Adw.Application):
         css = Gtk.CssProvider()
         css.load_from_path(str(HERE / "style.css"))
         Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        # Planner Glass look (Harbor Settings or Look in the main menu), above style.css
+        # Planner Glass look (Reefora Settings or Look in the main menu), above style.css
         from .look import AstraLook
         look_css = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(display, look_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
@@ -108,7 +108,7 @@ class AstraApp(Adw.Application):
 
     def _about(self, *_args):
         about = Adw.AboutDialog(
-            application_name="Astra Player",
+            application_name="Reefora Player",
             application_icon=APP_ID,
             version=__version__,
             developer_name="Md. Hafijur Rahman",

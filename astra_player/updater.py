@@ -1,4 +1,4 @@
-"""Check GitHub for a newer Astra Player release and install it on request.
+"""Check GitHub for a newer Reefora Player release and install it on request.
 
 Only the release list is read automatically (once a day, opt-out in
 Preferences). The .deb is downloaded and installed only when the user presses
