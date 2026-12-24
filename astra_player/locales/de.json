@@ -344,5 +344,8 @@
   "{0} items": "{0} Gegenstände",
   "{0} item{1}": "{0} Gegenstand{1}",
   "{0} videos": "{0} Videos",
-  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS"
+  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS",
+  "Count this device": "Dieses Gerät zählen",
+  "Once a day, tells the developer that one more device uses this app. It sends the version, the system and a code that changes every month, no name and no files.": "Teilt dem Entwickler einmal am Tag mit, dass ein weiteres Gerät diese App nutzt. Gesendet werden die Version, das System und ein Code, der jeden Monat wechselt, kein Name und keine Dateien.",
+  "Privacy": "Datenschutz"
 }

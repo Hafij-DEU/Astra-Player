@@ -45,7 +45,7 @@ Download the latest `.deb` from
 install it with apt, which also pulls in every codec:
 
 ```bash
-sudo apt install ./astra-player_1.11.0_all.deb
+sudo apt install ./astra-player_1.12.0_all.deb
 ```
 
 **Requirements:** a Debian or Ubuntu system with Python 3.10+, GTK 4.14+ and
@@ -267,9 +267,12 @@ is extracted with `ffmpeg` when installed, otherwise with GStreamer.
 
 ## Privacy
 
-Reefora Player has no telemetry and no account. It connects to the internet
+Reefora Player has no tracking and no account. It connects to the internet
 only for:
 
+- counting this device once a day, so the developer knows how many devices use
+  the app: its version, the system and a code that changes every month, no name
+  and no files (switch off **Count this device** in Preferences),
 - media you open from a URL or YouTube,
 - the daily update check against GitHub (switch it off in Preferences),
 - downloads you confirm: a Whisper model or the managed yt-dlp.

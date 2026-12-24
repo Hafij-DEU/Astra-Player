@@ -11,12 +11,12 @@ gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import i18n
+from . import device_count, i18n
 from .i18n import tr
 
 from . import __version__  # noqa: E402
 from .engine import set_hardware_decoding  # noqa: E402
-from .settings import Settings  # noqa: E402
+from .settings import COUNT_FILE, Settings  # noqa: E402
 
 APP_ID = "io.github.hafij.AstraPlayer"
 HERE = Path(__file__).resolve().parent
@@ -74,13 +74,22 @@ class AstraApp(Adw.Application):
                 print(f"astra-player: MPRIS disabled: {exc}", file=sys.stderr)
         return self.window
 
+    counting = False
+
+    def _count_device(self):
+        if not self.counting:
+            self.counting = True
+            device_count.start("reefora-player", __version__, COUNT_FILE)
+
     def do_activate(self):
         self._ensure_window().present()
+        self._count_device()
         self._maybe_whats_new()
 
     def do_open(self, files, n_files, hint):
         win = self._ensure_window()
         win.present()
+        self._count_device()
         self._maybe_whats_new()
         win.open_uris([f.get_uri() for f in files])
 

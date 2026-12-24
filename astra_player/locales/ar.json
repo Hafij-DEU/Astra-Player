@@ -344,5 +344,8 @@
   "{0} items": "{0} البنود",
   "{0} item{1}": "{0} موضوع{1}",
   "{0} videos": "{0} الفيديوهات",
-  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS"
+  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS",
+  "Count this device": "احتساب هذا الجهاز",
+  "Once a day, tells the developer that one more device uses this app. It sends the version, the system and a code that changes every month, no name and no files.": "مرة واحدة يوميًا، يُعلم المطوّر بأن جهازًا إضافيًا يستخدم هذا التطبيق. يرسل الإصدار والنظام ورمزًا يتغير كل شهر، دون اسم أو ملفات.",
+  "Privacy": "الخصوصية"
 }

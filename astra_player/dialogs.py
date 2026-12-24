@@ -6,8 +6,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from .i18n import LANGUAGES, tr
 
-from . import whisper, youtube
+from . import device_count, whisper, youtube
 from .engine import EQ_FREQS, EQ_PRESETS
+from .settings import COUNT_FILE
 
 
 def _dialog(title, child, width=480, height=-1):
@@ -386,6 +387,13 @@ class PreferencesDialog:
                               tr("Reads the release list on GitHub; installs only when you press Update")))
         play.add(self._spin(tr("Long seek (seconds)"), "seek_long", 5, 600))
         page.add(play)
+
+        privacy = Adw.PreferencesGroup(title=tr("Privacy"))
+        counted = Adw.SwitchRow(title=tr(device_count.SETTING), subtitle=tr(device_count.SETTING_HINT),
+                                active=device_count.enabled(COUNT_FILE))
+        counted.connect("notify::active", lambda r, _p: device_count.set_enabled(COUNT_FILE, r.get_active()))
+        privacy.add(counted)
+        page.add(privacy)
 
         subs = Adw.PreferencesGroup(title=tr("Subtitles"))
         subs.add(self._switch(tr("Load matching subtitle files"), "auto_load_subtitles"))

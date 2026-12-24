@@ -344,5 +344,8 @@
   "{0} items": "{0} предметы",
   "{0} item{1}": "{0} Статья{1}",
   "{0} videos": "{0} Видео",
-  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} ФПС"
+  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} ФПС",
+  "Count this device": "Учитывать это устройство",
+  "Once a day, tells the developer that one more device uses this app. It sends the version, the system and a code that changes every month, no name and no files.": "Раз в день сообщает разработчику, что приложением пользуется ещё одно устройство. Отправляются версия, система и код, который меняется каждый месяц, без имени и файлов.",
+  "Privacy": "Конфиденциальность"
 }

@@ -344,5 +344,8 @@
   "{0} items": "{0} item",
   "{0} item{1}": "{0} item{1}",
   "{0} videos": "{0} Video yang",
-  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS"
+  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS",
+  "Count this device": "Hitung perangkat ini",
+  "Once a day, tells the developer that one more device uses this app. It sends the version, the system and a code that changes every month, no name and no files.": "Sekali sehari, memberi tahu pengembang bahwa satu perangkat lagi memakai aplikasi ini. Mengirim versi, sistem, dan kode yang berubah setiap bulan, tanpa nama dan tanpa berkas.",
+  "Privacy": "Privasi"
 }

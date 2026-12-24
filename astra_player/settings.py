@@ -10,6 +10,8 @@ DATA_HOME = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share
 CONFIG_DIR = CONFIG_HOME / "astra-player"
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 RESUME_FILE = CONFIG_DIR / "resume.json"
+# When this device was counted last, and whether it may be counted (device_count.py).
+COUNT_FILE = str(CONFIG_DIR / "device-count.json")
 
 DEFAULTS = {
     "interface_language": "",

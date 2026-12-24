@@ -344,5 +344,8 @@
   "{0} items": "{0} 항목",
   "{0} item{1}": "{0} 항목{1}",
   "{0} videos": "{0} 비디오",
-  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS"
+  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} FPS",
+  "Count this device": "이 기기 집계",
+  "Once a day, tells the developer that one more device uses this app. It sends the version, the system and a code that changes every month, no name and no files.": "하루에 한 번, 이 앱을 사용하는 기기가 한 대 더 있음을 개발자에게 알립니다. 버전, 시스템, 매달 바뀌는 코드만 보내며 이름과 파일은 보내지 않습니다.",
+  "Privacy": "개인정보 보호"
 }

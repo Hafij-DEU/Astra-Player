@@ -344,5 +344,8 @@
   "{0} items": "{0} आइटम",
   "{0} item{1}": "{0} आइटम{1}",
   "{0} videos": "{0} वीडियो",
-  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} एफपीएस"
+  "{0}×{1}  @ {2} fps": "{0}×{1}  @ {2} एफपीएस",
+  "Count this device": "इस डिवाइस को गिनें",
+  "Once a day, tells the developer that one more device uses this app. It sends the version, the system and a code that changes every month, no name and no files.": "दिन में एक बार डेवलपर को बताता है कि एक और डिवाइस यह ऐप इस्तेमाल करता है। यह संस्करण, सिस्टम और हर महीने बदलने वाला कोड भेजता है, कोई नाम या फ़ाइल नहीं।",
+  "Privacy": "गोपनीयता"
 }
