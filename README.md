@@ -21,7 +21,7 @@ No ads. No account. No subscription. No codec packs to hunt for later.
 [YouTube help](#youtube) ·
 [Android app](https://github.com/Hafij-DEU/astra-player-android)
 
-<img src="docs/screenshots/player.png" alt="Reefora Player playing a video with subtitles and a clock" width="860">
+<img src="docs/screenshots/player.png" alt="Reefora Player playing a video" width="860">
 
 </div>
 
