@@ -5,7 +5,10 @@ Preferences). The .deb is downloaded and installed only when the user presses
 Update; apt then also installs any newly recommended extras.
 """
 
+import hashlib
+import http.client
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -17,7 +20,7 @@ from pathlib import Path
 from gi.repository import GLib
 
 REPO = "Hafij-DEU/Astra-Player"
-API = f"https://api.github.com/repos/{REPO}/releases/latest"
+SOURCES = ("https://app-counter.hafijbd.workers.dev/v1/github", "https://api.github.com")
 CHECK_INTERVAL = 24 * 3600
 
 
@@ -30,26 +33,53 @@ def newer(latest, current):
     return parse_version(latest) > parse_version(current)
 
 
+def pick(data):
+    """The latest release as {version, page, notes, deb, sha256}. The package counts only when it is
+    on this app's own release page and GitHub gives its checksum."""
+    page = f"https://github.com/{REPO}/releases/"
+    deb = sha256 = ""
+    for asset in data.get("assets") or []:
+        url, digest = asset.get("browser_download_url") or "", asset.get("digest") or ""
+        if url.startswith(page + "download/") and url.endswith("_all.deb") \
+                and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
+            deb, sha256 = url, digest[7:].lower()
+            break
+    notes = [re.sub(r"\*\*|`", "", line.strip()[2:]) for line in (data.get("body") or "").splitlines()
+             if line.strip().startswith(("- ", "* "))]
+    version = str(data.get("tag_name") or "").lstrip("v")
+    return {"version": version, "page": f"{page}tag/v{version}", "notes": notes[:8],
+            "deb": deb, "sha256": sha256}
+
+
 def fetch_latest(timeout=15):
-    """(version, deb_url, page_url) of the latest release, or None."""
-    req = urllib.request.Request(API, headers={"Accept": "application/vnd.github+json",
-                                               "User-Agent": "astra-player"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.load(resp)
-    deb = next((a["browser_download_url"] for a in data.get("assets", [])
-                if a.get("name", "").endswith("_all.deb")), None)
-    return data.get("tag_name", ""), deb, data.get("html_url", "")
+    """The latest release (see pick). The developer's server is asked first: it asks GitHub with its
+    own key, so GitHub's 60 checks per hour and network do not apply. GitHub is the fallback."""
+    error = None
+    for source in SOURCES:
+        req = urllib.request.Request(f"{source}/repos/{REPO}/releases/latest",
+                                     headers={"Accept": "application/vnd.github+json",
+                                              "User-Agent": "astra-player"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.load(resp)
+            if isinstance(data, dict):
+                return pick(data)
+            error = ValueError("unexpected answer")
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            error = exc
+    raise OSError(str(error))
 
 
-def check_async(current, callback):
-    """callback(version, deb_url, page_url) on the main loop when a newer release exists."""
+def check_async(current, callback, checked):
+    """checked() on the main loop when an answer came; callback(release) when it is newer."""
     def worker():
         try:
-            info = fetch_latest()
-        except (OSError, ValueError):
+            release = fetch_latest()
+        except OSError:
             return
-        if info and info[1] and newer(info[0], current):
-            GLib.idle_add(lambda: callback(*info) and False)
+        GLib.idle_add(lambda: checked() and False)
+        if newer(release["version"], current):
+            GLib.idle_add(lambda: callback(release) and False)
 
     threading.Thread(target=worker, daemon=True).start()
 
@@ -59,22 +89,36 @@ def due(last_check, now=None):
     return not last_check or now - last_check >= CHECK_INTERVAL or last_check > now
 
 
-def install_async(deb_url, done):
-    """Download the .deb and install it with pkexec apt; done(error_or_None) on the main loop."""
+def installable(release):
+    return bool(release["deb"]) and os.path.exists("/usr/bin/apt-get")
+
+
+def install_async(release, done):
+    """Download the .deb, compare its checksum and install it with pkexec apt; done(error_or_None)
+    on the main loop."""
     def worker():
         try:
-            tmp = Path(tempfile.mkdtemp(prefix="astra-update-")) / deb_url.rsplit("/", 1)[-1]
-            req = urllib.request.Request(deb_url, headers={"User-Agent": "astra-player"})
-            with urllib.request.urlopen(req, timeout=120) as resp, open(tmp, "wb") as fh:
-                fh.write(resp.read())
-            tmp.chmod(0o644)
-            tmp.parent.chmod(0o755)
-            proc = subprocess.run(["pkexec", "apt-get", "install", "-y", str(tmp)],
-                                  capture_output=True, text=True)
-            err = None if proc.returncode == 0 else (
-                proc.stderr.strip().splitlines() or [f"apt exited with {proc.returncode}"])[-1]
-        except OSError as exc:
+            with tempfile.TemporaryDirectory(prefix="astra-update-") as folder:
+                err = _install(release, Path(folder) / "update.deb")
+        except (OSError, http.client.HTTPException) as exc:
             err = str(exc)
         GLib.idle_add(lambda: done(err) and False)
 
     threading.Thread(target=worker, daemon=True).start()
+
+
+def _install(release, path):
+    req = urllib.request.Request(release["deb"], headers={"User-Agent": "astra-player"})
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(req, timeout=120) as resp, open(path, "wb") as fh:
+        while chunk := resp.read(256 * 1024):
+            digest.update(chunk)
+            fh.write(chunk)
+    if digest.hexdigest() != release["sha256"]:
+        return "the download does not match its checksum, so it was not installed"
+    proc = subprocess.run(["pkexec", "apt-get", "install", "-y", str(path)], capture_output=True, text=True)
+    if proc.returncode == 0:
+        return None
+    if proc.returncode in (126, 127):
+        return "cancelled"
+    return (proc.stderr.strip().splitlines() or [f"apt exited with {proc.returncode}"])[-1]

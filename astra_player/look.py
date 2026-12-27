@@ -1,8 +1,8 @@
 """Astra's glass looks (always dark: Astra is a dark player).
 
-Look (main menu or Preferences > Look): Follow Harbor Settings / Lumina Glass /
+Look (main menu or Preferences > Look): Follow Reefora Settings / Lumina Glass /
 Normal. Lumina and its options come from the shared glass files, global or per
-app (~/.config/harbor/glass-astra), set in Harbor Settings or here:
+app (~/.config/harbor/glass-astra), set in Reefora Settings or here:
   lumina=CALM      the indigo look every app shares (Astra keeps it dark)
   lumina=COLOURFUL the whole window in colour: a colour set, the system accent
                    or a picked colour, with an intensity
@@ -159,7 +159,7 @@ headerbar.fs, headerbar.fs .header-extras button {{ color: {text}; }}
 # ---- The other Harbor glass presets in Astra (dark player) -------------------
 
 def preset_css(spec):
-    """Harbor Settings' other glass styles (CLEAR, FROSTED, GEL, TINTED, SMOKE,
+    """Reefora Settings' other glass styles (CLEAR, FROSTED, GEL, TINTED, SMOKE,
     HALO, GLOW) on Astra's glass parts: the dock, the fullscreen panel, the
     header, the playlist and the OSD. Effect SOFT = flat glass, STRONG = sheen;
     opacity and rim come from the same spec."""
@@ -263,7 +263,7 @@ class AstraLook:
 
     def tweak(self, key, value):
         """Preferences > Look: shared Lumina keys go to glass-astra (per app,
-        same as Harbor Settings); "mode" is Astra's own."""
+        same as Reefora Settings); "mode" is Astra's own."""
         if key == "mode":
             self.mode = value
             save_mode(value)

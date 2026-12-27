@@ -456,6 +456,10 @@ class PreferencesDialog:
         lum = Adw.PreferencesGroup(title=tr("Lumina Glass options"), description=tr("Shown while the theme is Lumina Glass. "
                                    "Reefora Settings can set the same globally or for Reefora Player."))
         spec = look.spec
+        effect_keys = ["STRONG", "SOFT"]
+        effect = Adw.ComboRow(title=tr("Glass effect"), model=Gtk.StringList.new([tr("Strong"), tr("Soft")]))
+        effect.set_selected(effect_keys.index(spec["effect"]) if spec["effect"] in effect_keys else 0)
+        lum.add(effect)
         style_keys = ["CALM", "COLOURFUL"]
         style = Adw.ComboRow(title=tr("Look"), model=Gtk.StringList.new(["Calm glass", "Colourful"]))
         style.set_selected(style_keys.index(spec.get("lumina", "CALM")))
@@ -516,6 +520,7 @@ class PreferencesDialog:
                                                        round(c.blue * 255)))
 
         theme.connect("notify::selected", on_theme)
+        effect.connect("notify::selected", lambda r, _p: tweak("effect", effect_keys[r.get_selected()]))
         style.connect("notify::selected", lambda r, _p: tweak("lumina", style_keys[r.get_selected()]))
         colours.connect("notify::selected", lambda r, _p: tweak("lumina-colours", col_keys[r.get_selected()]))
         pick.connect("notify::rgba", on_pick)

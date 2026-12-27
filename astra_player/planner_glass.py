@@ -85,7 +85,7 @@ def log(msg, once_key=None):
     print(f"planner_glass: {msg}", file=sys.stderr)
 
 
-# ---- 1. files: ~/.config/harbor/glass* (same chain as Harbor Settings) -------
+# ---- 1. files: ~/.config/harbor/glass* (same chain as Reefora Settings) -------
 
 def config_path(name):
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
@@ -652,7 +652,7 @@ class Look:
 
     def set_own(self, key, value):
         """Give this app its own Lumina values with one key changed (what
-        Harbor Settings' per-app scope writes too)."""
+        Reefora Settings' per-app scope writes too)."""
         own = scope_glass(self.app) or dict(self.spec)
         own["effect"] = own["effect"] if own["effect"] != "OFF" else "STRONG"
         own["style"] = "PLANNER"

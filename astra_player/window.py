@@ -2441,28 +2441,44 @@ class PlayerWindow(Adw.ApplicationWindow):
     def _maybe_check_updates(self):
         from . import __version__, updater
         if self.settings["check_updates"] and updater.due(self.settings["update_last_check"]):
-            self.settings["update_last_check"] = time.time()
-            updater.check_async(__version__, self._offer_update)
+            updater.check_async(__version__, self._offer_update,
+                                lambda: self.settings.__setitem__("update_last_check", time.time()))
         return False
 
-    def _offer_update(self, version, deb_url, page_url):
-        toast = Adw.Toast(title=GLib.markup_escape_text(f"Reefora Player {version.lstrip('v')} is available"),
-                          timeout=0, button_label=tr("Update"))
+    def _offer_update(self, release):
+        """A pop-up with the new version and its changes."""
+        from . import __version__, updater
+        version = release["version"]
+        if version == self.settings["update_skipped"]:
+            return
+        can = updater.installable(release)
+        body = "\n\n".join([tr("You have {0}.").format(__version__), *("•  " + n for n in release["notes"])])
+        dialog = Adw.AlertDialog(heading=tr("Reefora Player {0} is available").format(version), body=body)
+        dialog.add_response("skip", tr("Skip this version"))
+        dialog.add_response("later", tr("Later"))
+        dialog.add_response("update", tr("Update") if can else tr("Open download page"))
+        dialog.set_close_response("later")
+        dialog.set_default_response("update")
+        dialog.set_response_appearance("update", Adw.ResponseAppearance.SUGGESTED)
 
-        def install(_t):
-            from . import updater
-            self.show_osd("Downloading the update…", 6000)
+        def done(err):
+            if err:
+                self.toast(tr('Update failed: {0}').format(str(err)))
+            else:
+                self.toast(tr('Updated to {0}. Restart Reefora Player to use it.').format(version))
 
-            def done(err):
-                if err:
-                    self.toast(tr('Update failed: {0}').format(str(err)))
-                else:
-                    self.toast(tr('Updated to {0}. Restart Reefora Player to use it.').format(str(version.lstrip('v'))))
+        def answer(_dialog, response):
+            if response == "skip":
+                self.settings["update_skipped"] = version
+                self.settings.save()
+            elif response == "update" and can:
+                self.show_osd("Downloading the update…", 6000)
+                updater.install_async(release, done)
+            elif response == "update":
+                Gtk.UriLauncher(uri=release["page"]).launch(self, None, None)
 
-            updater.install_async(deb_url, done)
-
-        toast.connect("button-clicked", install)
-        self.toasts.add_toast(toast)
+        dialog.connect("response", answer)
+        dialog.present(self)
 
     # ------------------------------------------------------------ clock
 

@@ -38,6 +38,7 @@ DEFAULTS = {
     "auto_hide_controls": True,
     "check_updates": True,
     "update_last_check": 0,
+    "update_skipped": "",
     "sub_style": "modern",  # modern (box) | classic (outline)
     "sub_color": "white",
     "sub_pos": 0.93,  # 0 top .. 1 bottom
