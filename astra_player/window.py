@@ -1,6 +1,7 @@
 """Main player window."""
 
 import hashlib
+import json
 import re
 import subprocess
 import threading
@@ -13,7 +14,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
 from .i18n import LANGUAGES, tr
 
-from . import dialogs, export, whisper, youtube
+from . import dash, dialogs, export, whisper, youtube
 from .engine import FLIP_METHODS, Engine, discover
 from .library import Library, make_item
 from .search_dialog import SearchDialog
@@ -32,6 +33,7 @@ ASPECTS = [
 COLOR_STEP = {"brightness": 0.05, "contrast": 0.05, "saturation": 0.05, "hue": 0.05}
 COLOR_RANGE = {"brightness": (-1, 1), "contrast": (0, 2), "saturation": (0, 2), "hue": (-1, 1)}
 COLOR_DEFAULT = {"brightness": 0.0, "contrast": 1.0, "saturation": 1.0, "hue": 0.0}
+MANIFEST_TIMEOUT = 20  # seconds a DASH manifest may take to start before the single file is played
 STREAM_EXT = MEDIA_EXT | PLAYLIST_EXT | {"mpd", "ism"}
 
 
@@ -56,11 +58,13 @@ def _is_youtube(uri):
 
 
 def _resolve_ytdlp(uri):
-    """Return (title, video_url, audio_url_or_None) for a web page URL.
+    """Return (title, video_url, audio_url_or_None, fallback_url_or_None) for a web page URL.
 
     YouTube videos come as separate video and audio streams. Everything else
     (and YouTube live streams) prefers an HLS master playlist, then the best
-    single file. Raises RuntimeError with the end of yt-dlp's error output when it fails.
+    single file. A long one plays through a local DASH manifest (dash.py), with the
+    single file as the fallback.
+    Raises RuntimeError with the end of yt-dlp's error output when it fails.
     """
     ytdlp = youtube.ytdlp_command()
     if _is_youtube(uri):
@@ -71,18 +75,35 @@ def _resolve_ytdlp(uri):
             capture_output=True, text=True, timeout=120)
         lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
         if proc.returncode == 0 and len(lines) >= 3:
-            return lines[0], lines[1], lines[2]
+            return lines[0], lines[1], lines[2], None
     proc = subprocess.run(
         [*ytdlp, "--no-playlist", "--no-warnings",
          *((youtube.auth_args() + youtube.js_args()) if _is_youtube(uri) else []),
          "-f", "best*[protocol^=m3u8]/bv*[protocol^=m3u8]/best[vcodec!=none][acodec!=none]/best",
-         "-O", "title", "-O", "%(manifest_url,url)s", uri],
+         "-O", "title", "-O", "%(manifest_url,url)s",
+         "-O", "%(duration)s", "-O", "%(formats)j", uri],
         capture_output=True, text=True, timeout=120)
     lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
     if proc.returncode != 0 or len(lines) < 2:
         errors = [ln for ln in proc.stderr.strip().splitlines() if ln.strip()]
         raise RuntimeError("\n".join(errors[-6:]) or "yt-dlp failed")
-    return lines[0], _single_codec_master(lines[1]), None
+    manifest = _long_video(lines[1:])
+    if manifest:
+        return lines[0], manifest, None, lines[1]
+    return lines[0], _single_codec_master(lines[1]), None, None
+
+
+def _runtime_folder():
+    return Path(GLib.get_user_runtime_dir() or GLib.get_tmp_dir()) / "astra-player"
+
+
+def _long_video(lines):
+    """A DASH manifest URI for [url, duration, formats as JSON] when the file needs one."""
+    try:
+        url, duration, formats = lines[0], float(lines[1]), json.loads(lines[2])
+        return dash.for_long_video(url, duration, formats, _runtime_folder())
+    except (IndexError, ValueError, TypeError, AttributeError, OSError):
+        return None  # no duration or format list: play the link as it is
 
 
 def _single_codec_master(url):
@@ -125,7 +146,7 @@ def _single_codec_master(url):
         elif 'URI="' in ln:
             ln = re.sub(r'URI="([^"]*)"', lambda m: f'URI="{urllib.parse.urljoin(url, m.group(1))}"', ln)
         out.append(ln)
-    folder = Path(GLib.get_user_runtime_dir() or GLib.get_tmp_dir()) / "astra-player"
+    folder = _runtime_folder()
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{hashlib.sha1(url.encode()).hexdigest()[:16]}.m3u8"
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -151,6 +172,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self._inhibit_cookie = 0
         self._last_resume_save = 0.0
         self._loading_index = None
+        self._fallback_uri = None  # single file to play when the DASH manifest fails
         self._eq_dialog = None
         self._color_dialog = None
         self.pip = None
@@ -1171,6 +1193,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             if self.settings["resume_playback"]:
                 start = self.settings.get_resume(entry.uri) or 0.0
         self._resumed_at = start
+        self._fallback_uri = None
         if self._yt_attempt and self._yt_attempt["uri"] != entry.uri:
             self._end_yt_attempt(restore=True)
 
@@ -1186,15 +1209,15 @@ class PlayerWindow(Adw.ApplicationWindow):
 
             def worker():
                 try:
-                    title, direct, audio = _resolve_ytdlp(entry.uri)
+                    title, direct, audio, fallback = _resolve_ytdlp(entry.uri)
                     err = None
                 except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
-                    title, direct, audio, err = None, entry.uri, None, str(exc)
+                    title, direct, audio, fallback, err = None, entry.uri, None, None, str(exc)
                 if err and _is_youtube(entry.uri):
                     youtube.keyring_missing("chrome")  # warm the cache off the main thread
-                GLib.idle_add(finish, title, direct, audio, err)
+                GLib.idle_add(finish, title, direct, audio, fallback, err)
 
-            def finish(title, direct, audio, err):
+            def finish(title, direct, audio, fallback, err):
                 if self._loading_index != idx:
                     return False
                 if err and _is_youtube(entry.uri) and (
@@ -1212,6 +1235,10 @@ class PlayerWindow(Adw.ApplicationWindow):
                     self._refresh_playlist()
                 if err:
                     self.toast(tr('yt-dlp: {0}').format(str(err.splitlines()[-1])))
+                self._fallback_uri = fallback
+                if fallback:
+                    # The DASH demuxer retries a dead link for ever without an error.
+                    GLib.timeout_add_seconds(MANIFEST_TIMEOUT, self._play_fallback, fallback, True)
                 if audio:
                     self.engine.load(direct, audio, start, external_audio=True)
                 else:
@@ -1521,8 +1548,22 @@ class PlayerWindow(Adw.ApplicationWindow):
                          "stream doesn't contain enough data", "no suitable plugins",
                          "invalid data", "not a valid", "unsupported")
 
+    def _play_fallback(self, uri, only_if_stuck=False):
+        """Play the single file instead of the DASH manifest, from the same spot."""
+        if uri != self._fallback_uri or (only_if_stuck and self.engine.loaded):
+            return False  # another entry plays by now, or the manifest works
+        self._fallback_uri = None
+        if self.engine.uri:  # not stopped by the user meanwhile
+            entry = self.playlist.current
+            start = self.seek.get_value() if self.engine.loaded else self._resumed_at
+            self.engine.load(uri, entry.suburi if entry else None, start)
+        return False
+
     def _on_error(self, engine, message):
         entry = self.playlist.current
+        if self._fallback_uri:
+            GLib.idle_add(self._play_fallback, self._fallback_uri)
+            return
         name = entry.title if entry else ""
         low = (message or "").lower()
         local = bool(entry and uri_to_path(entry.uri))

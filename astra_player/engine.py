@@ -204,6 +204,10 @@ class Engine(GObject.Object):
                   external_audio=self._external_audio)
 
     @property
+    def loaded(self):
+        return self._loaded
+
+    @property
     def external_audio(self):
         return self._external_audio
 
@@ -514,7 +518,8 @@ class Engine(GObject.Object):
             self._read_toc(toc)
         elif t == Gst.MessageType.BUFFERING:
             pct = msg.parse_buffering()
-            if self.uri and not self.uri.startswith("file:"):
+            # A local .mpd only lists web streams, so it buffers like one.
+            if self.uri and (not self.uri.startswith("file:") or self.uri.endswith(".mpd")):
                 if pct < 100 and self.playing and not self._buffering:
                     self._buffering = True
                     self.playbin.set_state(Gst.State.PAUSED)
