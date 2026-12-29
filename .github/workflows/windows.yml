@@ -84,7 +84,7 @@ jobs:
         run: python -m PyInstaller --noconfirm packaging/windows/player.spec
 
       - name: Size
-        run: du -sh dist/ReeforaPlayer; du -a dist/ReeforaPlayer | sort -rn | head -40
+        run: du -sh dist/ReeforaPlayer; du -a dist/ReeforaPlayer | sort -rn | sed -n 1,25p
 
       - name: Build the installer
         shell: pwsh

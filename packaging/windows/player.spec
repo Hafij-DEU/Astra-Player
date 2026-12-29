@@ -9,7 +9,7 @@ ROOT = Path(SPECPATH).resolve().parent.parent  # noqa: F821
 # Plugins the player never uses and that would add very large libraries.
 SKIP = ["opencv", "qml6", "gtk", "python", "hip", "webview2", "validate*", "codec2json", "openni2", "ladspa",
         "lv2", "frei0r", "onnx", "tflite", "burn", "whisper", "elevenlabs", "speechmatics", "aws*", "ndi",
-        "spotify", "deepgram", "demucs"]
+        "spotify", "deepgram", "demucs", "rswebrtc", "webrtchttp", "quinn", "reqwest"]
 
 tools = ROOT / "build" / "windows-tools"
 datas = [(str(ROOT / "astra_player" / name), f"astra_player/{name}") for name in ("icons", "locales")]
