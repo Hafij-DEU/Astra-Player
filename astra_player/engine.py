@@ -17,6 +17,12 @@ from . import system  # noqa: E402
 from .shaders import PASSTHROUGH  # noqa: E402
 
 Gst.init(None)
+if system.WINDOWS:
+    # Without a sound device this old sink stops playback with an error. Without it, autoaudiosink
+    # finds no sink that works and plays the video silently.
+    _waveform = Gst.Registry.get().lookup_feature("waveformsink")
+    if _waveform is not None:
+        _waveform.set_rank(Gst.Rank.NONE)
 
 SECOND = Gst.SECOND
 

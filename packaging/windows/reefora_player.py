@@ -29,19 +29,14 @@ def open_log():
 
 
 def prepare_gstreamer():
-    """Use the bundled plugins only, not those of another GStreamer on this computer.
+    """Look for plugins in the bundled plugin folder only.
 
-    PyInstaller asks for that with an empty variable, which Windows treats as not set.
-    FFmpeg's filter library brings ggml, which aborts the program when it is unloaded and loaded
-    again, as GStreamer's plugin scan does. Holding on to one copy prevents that.
+    PyInstaller's own setting makes GStreamer load every library of the program as if it were a
+    plugin, and ggml aborts the program when that happens. Both variables need a value: Windows
+    treats an empty one as not set.
     """
-    import ctypes
-    os.environ["GST_PLUGIN_SYSTEM_PATH_1_0"] = str(HERE / "gst_plugins")
-    for library in HERE.glob("avfilter-*.dll"):
-        try:
-            ctypes.CDLL(str(library))
-        except OSError as exc:
-            print(f"reefora-player: {library.name}: {exc}", file=sys.stderr)
+    for name in ("GST_PLUGIN_PATH_1_0", "GST_PLUGIN_SYSTEM_PATH_1_0"):
+        os.environ[name] = str(HERE / "gst_plugins")
 
 
 def main():

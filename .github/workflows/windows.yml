@@ -40,6 +40,7 @@ jobs:
             mingw-w64-ucrt-x86_64-gst-plugins-rs
             mingw-w64-ucrt-x86_64-gst-libav
             mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-mesa
 
       - name: Unit tests
         run: PYTHONUTF8=1 python -m unittest tests/test_dash.py tests/test_library.py tests/test_updater.py tests/test_glitch_fixes.py tests/test_v17.py
@@ -84,10 +85,6 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm packaging/windows/player.spec
           cp -r build/windows-tools dist/ReeforaPlayer/_internal/tools
-          find dist/ReeforaPlayer -iname '*ggml*' -o -iname '*whisper*'
-          for f in dist/ReeforaPlayer/_internal/gst_plugins/*.dll dist/ReeforaPlayer/_internal/*.dll; do
-            objdump -p "$f" | grep -iE 'DLL Name: .*(ggml|whisper)' | sed "s|^|$(basename "$f")|" || true
-          done
 
       - name: Size
         run: du -sh dist/ReeforaPlayer; du -a dist/ReeforaPlayer | sort -rn | sed -n 1,25p
@@ -111,13 +108,30 @@ jobs:
           $exe = "$env:LOCALAPPDATA\Programs\Reefora Player\ReeforaPlayer.exe"
           if (-not (Test-Path $exe)) { Get-Content install.log -Tail 30; throw "not installed" }
           New-Item -ItemType Directory -Force selftest | Out-Null
-          $env:GST_DEBUG = "GST_PLUGIN_LOADING:4"
+          $env:GST_DEBUG = "2"
           $test = Start-Process $exe "--selftest `"$PWD\selftest`"" -PassThru -RedirectStandardError selftest/stderr.txt -RedirectStandardOutput selftest/stdout.txt
           if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
           Get-Content selftest/results.txt -Encoding utf8
-          Get-Content selftest/stderr.txt -Encoding utf8 -Tail 25
+          Get-Content selftest/stderr.txt -Encoding utf8 -Tail 40
           if ($hung) { throw "the self-test hung" }
           if ($test.ExitCode) { throw "the self-test failed ($($test.ExitCode))" }
+
+      # The build machine has no graphics card. Mesa's software OpenGL, for this test only, takes the
+      # OpenGL video path that computers with one use.
+      - name: Test again with OpenGL
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Reefora Player"
+          $bin = "$(& C:\Windows\System32\where.exe /R "$env:RUNNER_TEMP" libgallium_wgl.dll | Select-Object -First 1 | Split-Path)"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$bin"
+          Copy-Item "$bin\opengl32.dll", "$bin\libgallium_wgl.dll" $dir
+          New-Item -ItemType Directory -Force selftest-gl | Out-Null
+          $env:GST_DEBUG = "2"; $env:GDK_DEBUG = "gl-prefer-gl"; $env:GSK_RENDERER = "gl"
+          $test = Start-Process "$dir\ReeforaPlayer.exe" "--selftest `"$PWD\selftest-gl`"" -PassThru -RedirectStandardError selftest-gl/stderr.txt -RedirectStandardOutput selftest-gl/stdout.txt
+          if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
+          Get-Content selftest-gl/results.txt -Encoding utf8
+          Remove-Item "$dir\opengl32.dll", "$dir\libgallium_wgl.dll"
+          if ($hung -or $test.ExitCode) { throw "the OpenGL self-test failed" }
 
       - name: A second start hands its file to the open window
         shell: pwsh
@@ -153,7 +167,9 @@ jobs:
         if: always()
         with:
           name: selftest
-          path: selftest
+          path: |
+            selftest
+            selftest-gl
 
       - uses: actions/upload-artifact@v4
         if: always()
