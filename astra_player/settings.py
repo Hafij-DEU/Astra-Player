@@ -36,6 +36,8 @@ DEFAULTS = {
     "show_playlist": False,
     "show_clock": "fullscreen",  # fullscreen | always | off
     "auto_hide_controls": True,
+    "solo_sound": True,  # of several videos, only the one used last is heard
+    "open_in": "same",  # same | tab | window, for files from the file manager
     "check_updates": True,
     "update_last_check": 0,
     "update_skipped": "",

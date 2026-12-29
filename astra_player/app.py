@@ -28,7 +28,8 @@ class AstraApp(Adw.Application):
                          flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE
                          if "--new-instance" in sys.argv else Gio.ApplicationFlags.HANDLES_OPEN)
         self.settings = None
-        self.window = None
+        self.players = []  # every PlayerView, the one used last first
+        self.updates_checked = False
         self.mpris = None
         GLib.set_application_name("Reefora Player")
 
@@ -63,10 +64,55 @@ class AstraApp(Adw.Application):
         direction = Gtk.TextDirection.RTL if i18n.language == "ar" else Gtk.TextDirection.LTR
         Gtk.Widget.set_default_direction(direction)
 
+    @property
+    def window(self):
+        """The player used last."""
+        return self.players[0] if self.players else None
+
+    @property
+    def windows(self):
+        from .main_window import MainWindow
+        return [w for w in self.get_windows() if isinstance(w, MainWindow)]
+
+    def new_window(self):
+        from .main_window import MainWindow
+        from .window import PlayerView
+        return MainWindow(self, PlayerView(self))
+
+    def add_player(self, player):
+        self.players.append(player)
+
+    def remove_player(self, player):
+        if player in self.players:
+            self.players.remove(player)
+        self.emit_player_changed()
+
+    def set_active(self, player):
+        """`player` was clicked, or its tab or window chosen: it gets the sound and the media keys."""
+        if player not in self.players:
+            return
+        host, page = player.host, player.page
+        if page is not None and page.active is not player:
+            page.active = player
+        if self.players[0] is not player:
+            self.players.remove(player)
+            self.players.insert(0, player)
+            player.refresh_shared()
+        if host is not None:
+            player.set_title(player.window_title, player.title)
+            host.sync()
+        self.emit_player_changed()
+
+    def sync_sound(self):
+        """Let only the player used last be heard, unless the user wants them all."""
+        heard = next((p for p in self.players if p.engine.playing), None)
+        for player in self.players:
+            player.engine.silenced = bool(self.settings["solo_sound"] and heard not in (None, player))
+
     def _ensure_window(self):
         if self.window is None:
-            from .window import PlayerWindow
-            self.window = PlayerWindow(self)
+            self.new_window()
+        if self.mpris is None:
             try:
                 if not system.WINDOWS:  # MPRIS is a Linux desktop interface
                     from .mpris import Mpris
@@ -92,15 +138,21 @@ class AstraApp(Adw.Application):
         win.present()
         self._count_device()
         self._maybe_whats_new()
+        where = self.settings["open_in"]
+        if win.engine.uri is not None and where != "same":
+            win = win.host.new_tab() if where == "tab" else self.new_window().active
+            win.present()
         win.open_uris([f.get_uri() for f in files])
 
     def emit_player_changed(self):
-        if self.mpris is not None:
+        self.sync_sound()
+        if self.mpris is not None and self.window is not None:
+            self.mpris.win = self.window
             self.mpris.changed()
 
     def _quit(self):
-        if self.window is not None:
-            self.window.close()
+        for window in self.windows:
+            window.close()
         self.quit()
 
     def _maybe_whats_new(self):
@@ -113,7 +165,7 @@ class AstraApp(Adw.Application):
 
     def _whats_new(self, *_args):
         from .whats_new import show
-        show(self.window, self.settings["whats_new_since"])
+        show(self.window.host, self.settings["whats_new_since"])
         return False
 
     def _about(self, *_args):

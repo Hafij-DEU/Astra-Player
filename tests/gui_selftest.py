@@ -240,11 +240,135 @@ def scenario(app):
     library_checks(win)
     youtube_checks(win)
     whisper_checks(win)
+    several_checks(app, win)
 
     failed = [n for n, ok in results if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} passed", flush=True)
     app.exit_code = 1 if failed else 0
     app._quit()  # as the Quit menu does: stops the player first
+
+
+def several_checks(app, win):
+    """Several videos at once: split view, tabs and windows."""
+    from gi.repository import Gdk, Gtk
+
+    from astra_player.main_window import MAX_PANES
+
+    def shot(name, widget):
+        folder = os.environ.get("ASTRA_TEST_SHOTS")
+        if not folder:
+            return
+        paintable, node = Gtk.WidgetPaintable.new(widget), None
+        for _ in range(20):
+            pump(0.2)
+            snapshot = Gtk.Snapshot()
+            paintable.snapshot(snapshot, widget.get_width(), widget.get_height())
+            node = snapshot.to_node() or node
+        if node is not None:
+            widget.get_native().get_renderer().render_texture(node, None).save_to_png(f"{folder}/{name}.png")
+
+    def heard():
+        return [p for p in app.players if p.engine.playing and not p.engine.silenced]
+
+    clip, hevc = path_to_uri(MEDIA / "a_clip.mkv"), path_to_uri(MEDIA / "b_hevc.mp4")
+    win.settings["resume_playback"] = False
+    win.settings["loop_mode"] = "one"
+    host = win.host
+    win.stop()
+    win.playlist.clear()
+    shot("one", host)
+    check("one video: no tab strip", not host.strip.get_visible() and not win.close_btn.get_visible())
+
+    win.open_each([clip, hevc, clip], "split")
+    views = win.page.views
+    check("split view plays three videos", len(views) == 3 and wait_for(win, lambda: all(
+        v.engine.playing and (v.engine.position() or 0) > 0.3 for v in views)), str([v.engine.playing for v in views]))
+    check("only one video is heard", heard() == [app.window], str(len(heard())))
+    shot("split3", host)
+    views[1]._activated()
+    check("the sound follows the chosen video", app.window is views[1] and heard() == [views[1]]
+          and views[1].has_css_class("active-pane") and not views[0].has_css_class("active-pane"))
+    if app.mpris is not None:
+        check("media keys follow the chosen video", app.mpris.win is views[1])
+    views[1].activate_action("win.solo-sound", None)
+    check("all videos can be heard", len(heard()) == 3)
+    views[1].activate_action("win.solo-sound", None)
+    check("and one again", heard() == [views[1]])
+    before = views[1].engine.playing, views[0].engine.playing
+    host.activate_action("win.stop", None)
+    check("shortcuts act on the chosen video only", before == (True, True) and views[1].engine.uri is None
+          and views[0].engine.playing)
+    views[1].open_uris([hevc], expand_folder=False)
+
+    host.split(views[0], Gtk.Orientation.HORIZONTAL)
+    check("four panes", len(win.page.views) == MAX_PANES)
+    check("not more than four", host.split(views[0], Gtk.Orientation.VERTICAL) is None)
+    shot("split4", host)
+    app.window.close()
+    check("a pane closes alone", win.page.views == views and len(app.players) == 3)
+
+    wait_for(win, lambda: views[1].engine.playing)
+    views[1].fullscreen()
+    pump(0.6)
+    check("fullscreen shows the chosen video only", views[1].get_mapped() and not views[0].get_mapped()
+          and views[0].engine.playing)
+    views[1].unfullscreen()
+    pump(0.6)
+    check("the panes come back", all(v.get_mapped() for v in views))
+    host.active._on_key(None, Gdk.KEY_F11, 0, Gdk.ModifierType(0))
+    pump(0.6)
+    check("F11 shows all videos in fullscreen", all(v.get_mapped() for v in views))
+    host.leave_fullscreen()
+    pump(0.4)
+
+    app.set_active(views[1])
+    views[1].toggle_pip()
+    pump(0.6)
+    check("picture in picture leaves the other videos", host.get_visible() and not views[1].get_mapped()
+          and views[0].get_mapped() and views[1].engine.playing)
+    views[1].leave_pip()
+    pump(0.4)
+    check("and returns to its pane", views[1].get_mapped())
+
+    host.activate_action("win.new-tab", None)
+    tab = app.window
+    check("new tab", tab is host.active and host.tabs.get_n_pages() == 2 and host.strip.get_visible()
+          and not tab.header.get_show_end_title_buttons())
+    check("videos in the other tab keep playing", all(v.engine.playing for v in views) and len(heard()) == 1)
+    tab.open_uris([clip], expand_folder=False)
+    wait_for(win, lambda: tab.engine.playing and (tab.engine.position() or 0) > 0.3)
+    check("the tab is named after its video", host.tabs.get_selected_page().get_title() == tab.title != "Reefora Player",
+          tab.title)
+    shot("tabs", host)
+
+    count = len(app.windows)
+    host.activate_action("win.new-window", None)
+    pump(0.5)
+    other = app.window.host
+    check("new window", len(app.windows) == count + 1 and other is not host)
+    app.window.open_uris([hevc], expand_folder=False)
+    lone = app.window
+    check("plays in its own window", wait_for(win, lambda: lone.engine.playing) and tab.engine.playing)
+    host.tabs.transfer_page(host.tabs.get_page(tab.page), other.tabs, 1)
+    pump(0.5)
+    check("a tab moves to another window and plays on", tab.host is other and tab.engine.playing
+          and host.tabs.get_n_pages() == 1 and not host.strip.get_visible())
+    other.close()
+    pump(0.4)
+    check("closing a window stops its videos only", tab not in app.players and lone not in app.players
+          and tab.engine.playbin.get_state(0).state.value_nick == "null" and all(v.engine.playing for v in views), str(len(app.players)))
+
+    app.settings["open_in"] = "tab"
+    app.do_open([__import__("gi").repository.Gio.File.new_for_uri(clip)], 1, "")
+    pump(0.3)
+    check("a file from the file manager opens in a tab", host.tabs.get_n_pages() == 2 and app.window not in views)
+    app.settings["open_in"] = "same"
+    app.window.close()
+    for view in views[1:]:
+        view.close()
+    pump(0.3)
+    check("back to one video", app.players == [win] and win.page.views == [win] and win.engine.playing
+          and win.header.get_show_end_title_buttons() and not win.has_css_class("split-pane"))
 
 
 def _probe_duration(path):

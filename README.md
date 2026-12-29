@@ -32,6 +32,8 @@ No ads. No account. No subscription. No codec packs to hunt for later.
   when the GPU supports it.
 - **Network streams built in.** Open web streams and web video pages, search
   from the player, keep playlists of what you find, and save streams to disk.
+- **Several videos at once.** Side by side in one window (up to four), in tabs,
+  or in separate windows. Only the one you use last is heard, or all of them.
 - **Subtitles done right.** Found automatically in the video's folder, two at
   once, modern styling, and offline speech-to-subtitles with Whisper.
 - **Familiar.** PotPlayer-style hotkeys and controls, rewritten from scratch
@@ -57,7 +59,7 @@ Download the latest `.deb` from
 install it with apt, which also pulls in every codec:
 
 ```bash
-sudo apt install ./astra-player_1.14.1_all.deb
+sudo apt install ./astra-player_1.15.0_all.deb
 ```
 
 **Requirements:** a Debian or Ubuntu system with Python 3.10+, GTK 4.14+ and

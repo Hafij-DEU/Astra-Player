@@ -150,5 +150,36 @@ def _checks(folder, check, info):
     else:
         info(f"32-hour web video did NOT play here: {errors} {engine.uri}")
     engine.stop()
-    win.close()
+
+    # Several videos at once: a split view, a tab and a window, with real fullscreen.
+    win.settings["resume_playback"] = False
+    win.settings["loop_mode"] = "one"
+    win.playlist.clear()
+    host = win.host
+    win.open_each([path_to_uri(clip)] * 3, "split")
+    views = win.page.views
+    check("three videos side by side", len(views) == 3 and wait(lambda: all(
+        v.engine.playing and (v.engine.position() or 0) > 0.7 for v in views)))
+    check("only one is heard", [v.engine.silenced for v in views].count(False) == 1)
+    wait(lambda: False, 0.5)
+    picture("split.png", host)
+    views[1].fullscreen()
+    check("fullscreen for one of them", wait(lambda: host.is_fullscreen() and views[1].get_mapped()
+                                             and not views[0].get_mapped()))
+    views[1].unfullscreen()
+    check("and back", wait(lambda: not host.is_fullscreen() and all(v.get_mapped() for v in views)))
+    host.activate_action("win.new-tab", None)
+    tab = app.window
+    tab.open_uris([path_to_uri(clip)], expand_folder=False)
+    host.activate_action("win.new-window", None)
+    lone = app.window
+    lone.open_uris([path_to_uri(clip)], expand_folder=False)
+    check("a tab and a window play too", wait(lambda: tab.engine.playing and lone.engine.playing)
+          and host.tabs.get_n_pages() == 2 and len(app.windows) == 2 and all(v.engine.playing for v in views))
+    wait(lambda: False, 0.5)
+    host.tabs.set_selected_page(host.tabs.get_page(tab.page))
+    picture("tabs.png", host)
+    lone.close()
+    check("closing the window leaves the others", wait(lambda: len(app.windows) == 1) and tab.engine.playing)
+    host.close()
     wait(lambda: False, 1)

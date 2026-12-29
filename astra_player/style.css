@@ -270,3 +270,20 @@ toolbarview.overlay-controls > .bottom-bar {
   background-color: alpha(#ffffff, 0.12);
   min-width: 1px;
 }
+
+/* Several players: the active pane has an outline, drawn above the video. */
+.player-view.split-pane {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.player-view.active-pane {
+  outline-color: var(--accent-bg-color);
+}
+.tab-strip {
+  background-color: var(--headerbar-bg-color);
+  color: var(--headerbar-fg-color);
+}
+.tab-strip tabbar .box {
+  background: none;
+  box-shadow: none;
+}

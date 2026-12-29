@@ -162,8 +162,10 @@ class Engine(GObject.Object):
             self.playbin.set_property("video-filter", vfilter)
 
         self.equalizer = _make("equalizer-10bands")
+        # Not playbin's mute: the sound server remembers that one for the whole app.
+        self._silencer = _make("volume")
         afilter = _chain_bin("astra-audio", [
-            _make("scaletempo"), _make("audioconvert"), self.equalizer, _make("audioconvert"),
+            _make("scaletempo"), _make("audioconvert"), self.equalizer, _make("audioconvert"), self._silencer,
         ])
         self.playbin.set_property("audio-filter", afilter)
 
@@ -356,6 +358,15 @@ class Engine(GObject.Object):
     @mute.setter
     def mute(self, value):
         self.playbin.set_property("mute", bool(value))
+
+    @property
+    def silenced(self):
+        """True while another player has the sound. Separate from the user's own mute."""
+        return self._silencer.get_property("mute")
+
+    @silenced.setter
+    def silenced(self, value):
+        self._silencer.set_property("mute", bool(value))
 
     def set_eq(self, bands, enabled=True):
         for i, gain in enumerate(bands):

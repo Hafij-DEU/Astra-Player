@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.15.0",
+    "date": "2026-12-30",
+    "changes": [
+      {
+        "type": "New",
+        "text": "Play several videos at once: side by side in one window (up to four), in tabs, or in separate windows. Use the + button at the top, or Ctrl+T, Ctrl+N and Ctrl+D."
+      },
+      {
+        "type": "New",
+        "text": "Only the video you used last is heard. To hear them all, turn off “Sound only from the active video” in the + menu."
+      },
+      {
+        "type": "New",
+        "text": "Choose whether files opened from the file manager use the same player, a new tab or a new window."
+      },
+      {
+        "type": "Improved",
+        "text": "The window can be made much smaller; buttons that do not fit move to the menu."
+      }
+    ]
+  },
+  {
     "version": "1.14.1",
     "date": "2026-12-29",
     "changes": [

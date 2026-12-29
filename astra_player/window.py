@@ -1,4 +1,4 @@
-"""Main player window."""
+"""One player: video, playlist, menus and controls. MainWindow (main_window.py) holds them."""
 
 import hashlib
 import json
@@ -34,6 +34,33 @@ COLOR_STEP = {"brightness": 0.05, "contrast": 0.05, "saturation": 0.05, "hue": 0
 COLOR_RANGE = {"brightness": (-1, 1), "contrast": (0, 2), "saturation": (0, 2), "hue": (-1, 1)}
 COLOR_DEFAULT = {"brightness": 0.0, "contrast": 1.0, "saturation": 1.0, "hue": 0.0}
 MANIFEST_TIMEOUT = 20  # seconds a DASH manifest may take to start before the single file is played
+# Shortcuts of the active player; MainWindow passes them on.
+ACCELS = [
+    ("<Ctrl>o", "win.open"),
+    ("<Ctrl>f", "win.open-folder"),
+    ("<Ctrl>u", "win.open-url"),
+    ("<Ctrl>v", "win.paste"),
+    ("<Ctrl>y", "win.youtube-search"),
+    ("<Ctrl>e", "win.screenshot"),
+    ("<Ctrl>F1", "win.media-info"),
+    ("F5", "win.preferences"),
+    ("F1", "win.shortcuts"),
+    ("<Ctrl><Shift>s", "win.load-subtitle"),
+    ("<Ctrl>q", "app.quit"),
+    ("<Ctrl>w", "win.stop"),
+    ("F4", "win.stop"),
+    ("<Ctrl>l", "win.repeat-cycle"),
+    ("<Ctrl>p", "win.pip"),
+    ("<Ctrl>r", "win.record"),
+    ("<Ctrl><Shift>r", "win.export-ab"),
+    ("<Ctrl>b", "win.library"),
+    ("<Ctrl>s", "win.save-video"),
+    ("<Ctrl>t", "win.new-tab"),
+    ("<Ctrl>n", "win.new-window"),
+    ("<Ctrl>d", "win.split-right"),
+    ("<Ctrl><Shift>d", "win.split-down"),
+    ("<Ctrl><Shift>w", "win.close-player"),
+]
 STREAM_EXT = MEDIA_EXT | PLAYLIST_EXT | {"mpd", "ism"}
 
 
@@ -153,10 +180,15 @@ def _single_codec_master(url):
     return path.as_uri()
 
 
-class PlayerWindow(Adw.ApplicationWindow):
+class PlayerView(Adw.BreakpointBin):
     def __init__(self, app):
-        super().__init__(application=app, title="Reefora Player", default_width=1100, default_height=660)
+        super().__init__(width_request=312, height_request=324, css_classes=["player-view"])
         self.app = app
+        self.title = self.window_title = "Reefora Player"
+        self._closed = False
+        # Menus and buttons in here find "win.…" in this player, not in another one.
+        self._actions = Gio.SimpleActionGroup()
+        self.insert_action_group("win", self._actions)
         self.settings = app.settings
         self.engine = Engine()
         self.playlist = Playlist()
@@ -209,8 +241,149 @@ class PlayerWindow(Adw.ApplicationWindow):
         self._set_aspect("default")
         GLib.timeout_add(200, self._tick)
         GLib.timeout_add_seconds(20, self._ytdlp_maintenance)
-        self.connect("close-request", self._on_close)
-        self.connect("notify::fullscreened", self._on_fullscreen_changed)
+        app.add_player(self)
+
+    # ============================================================= window
+
+    @property
+    def host(self):
+        """The MainWindow this player is in, or None while it is moved."""
+        root = self.get_root()
+        return root if isinstance(root, Adw.ApplicationWindow) else None
+
+    @property
+    def page(self):
+        from .main_window import Page
+        return self.get_ancestor(Page)
+
+    def add_action(self, action):
+        self._actions.add_action(action)
+
+    def lookup_action(self, name):
+        return self._actions.lookup_action(name)
+
+    def set_title(self, title, tab=None):
+        """`title` for the window, `tab` for the tab."""
+        self.window_title, self.title = title, tab or title
+        page, host = self.page, self.host
+        if host is not None and page.active is self:
+            host.tabs.get_page(page).set_title(self.title)
+            if host.page is page:
+                host.set_title(title)
+
+    def is_fullscreen(self):
+        return self.host is not None and self.host.is_fullscreen()
+
+    def fullscreen(self):
+        if self.host is not None:
+            self.host.show_fullscreen(self)
+
+    def unfullscreen(self):
+        if self.host is not None:
+            self.host.leave_fullscreen()
+
+    def get_visible_dialog(self):
+        return self.host.get_visible_dialog() if self.host is not None else None
+
+    def get_focus(self):
+        return self.host.get_focus() if self.host is not None else None
+
+    def present(self):
+        if self.host is not None:
+            self.host.tabs.set_selected_page(self.host.tabs.get_page(self.page))
+            self.host.present()
+
+    def close(self):
+        """Close this player, and with it an empty tab or window."""
+        if self.host is not None:
+            self.host.close_view(self)
+
+    def _activated(self, *_args):
+        if not self._closed and self.page is not None:
+            self.app.set_active(self)
+
+    def mark_pane(self, split, active):
+        self.close_btn.set_visible(split)
+        for name, on in (("split-pane", split), ("active-pane", split and active)):
+            if on:
+                self.add_css_class(name)
+            else:
+                self.remove_css_class(name)
+
+    def refresh_shared(self):
+        """Take over settings that another player changed."""
+        for name, key in (("loop", "loop_mode"), ("clock", "show_clock"), ("sub-style", "sub_style"),
+                          ("sub-color", "sub_color"), ("sub2-pos", "sub2_pos"), ("open-in", "open_in")):
+            self.lookup_action(name).set_state(GLib.Variant.new_string(self.settings[key]))
+        for name, key in (("shuffle", "shuffle"), ("auto-hide-controls", "auto_hide_controls"),
+                          ("solo-sound", "solo_sound")):
+            self.lookup_action(name).set_state(GLib.Variant.new_boolean(self.settings[key]))
+        self.lookup_action("look").set_state(GLib.Variant.new_string(self.app.look.choice()))
+        self._update_repeat_ui()
+        self._refresh_recent()
+        self._sync_controls_overlay()
+
+    # ================================================= several videos at once
+
+    def _new_tab(self):
+        self.host.new_tab()
+
+    def _new_window(self):
+        self.app.new_window().present()
+
+    def _split(self, orientation):
+        self.host.split(self, orientation)
+
+    def _toggle_fullscreen_all(self):
+        if self.is_fullscreen():
+            self.unfullscreen()
+        elif self.host is not None:
+            self.host.show_fullscreen(None)
+
+    def open_each_dialog(self, where):
+        """Choose several files and give each its own tab, window or pane."""
+        filters, default = media_filter()
+        fd = Gtk.FileDialog(title=tr("Choose the videos to play at once"), filters=filters, default_filter=default)
+        fd.set_initial_folder(Gio.File.new_for_path(self.settings["last_dir"]))
+
+        def done(d, res):
+            try:
+                files = d.open_multiple_finish(res)
+            except GLib.Error:
+                return
+            self.open_each([files.get_item(i).get_uri() for i in range(files.get_n_items())], where)
+
+        fd.open_multiple(self.host, None, done)
+
+    def open_each(self, uris, where):
+        """Play every one of `uris` in its own "tab", "window" or "split" pane."""
+        from .main_window import MAX_PANES
+        host = self.host
+        if where == "split":
+            free = MAX_PANES - len(self.page.views) + (0 if self.engine.uri else 1)
+            if len(uris) > free:
+                self.toast(tr("A tab can show {0} videos").format(MAX_PANES))
+                uris = uris[:free]
+        for uri in uris:
+            if self.engine.uri is None and not len(self.playlist):
+                view = self
+            elif where == "tab":
+                view = host.new_tab()
+            elif where == "window":
+                window = self.app.new_window()
+                window.present()
+                view = window.active
+            else:
+                view = host.add_beside(self)
+            view.open_uris([uri], expand_folder=False)
+
+    def _set_solo_sound(self, on):
+        self.settings["solo_sound"] = on
+        self.app.sync_sound()
+
+    def _act_open_in(self, action, param):
+        action.set_state(param)
+        self.settings["open_in"] = param.get_string()
 
     # =================================================================== UI
 
@@ -235,7 +408,13 @@ class PlayerWindow(Adw.ApplicationWindow):
                                       tooltip_text="Open files (Ctrl+O)"), "open_menu")
         open_btn.set_action_name("win.open")
         header.pack_start(open_btn)
-        menu_btn = bind_menu(localized(Gtk.MenuButton(icon_name="open-menu-symbolic", primary=True),
+        header.pack_start(bind_menu(localized(Gtk.MenuButton(icon_name="tab-new-symbolic"),
+                                             tooltip_text="Play several videos"), "several_menu"))
+        self.close_btn = localized(Gtk.Button(icon_name="window-close-symbolic", action_name="win.close-player",
+                                              css_classes=["flat"], visible=False, focus_on_click=False),
+                                   tooltip_text="Close this video (Ctrl+Shift+W)")
+        header.pack_start(self.close_btn)  # away from the window's own close button
+        menu_btn = bind_menu(localized(Gtk.MenuButton(icon_name="open-menu-symbolic"),
                                       tooltip_text="Menu"), "main_menu")
         header.pack_end(menu_btn)
         language_btn = bind_menu(localized(Gtk.MenuButton(icon_name="preferences-desktop-locale-symbolic"),
@@ -268,9 +447,14 @@ class PlayerWindow(Adw.ApplicationWindow):
             audio.append(w)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, hexpand=True, vexpand=True)
-        self.stack.add_named(idle, "idle")
+        def shrinkable(page):
+            """Let a small pane cut the page off instead of growing with it."""
+            return Gtk.ScrolledWindow(child=page, hscrollbar_policy=Gtk.PolicyType.EXTERNAL,
+                                      vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
+
+        self.stack.add_named(shrinkable(idle), "idle")
         self.stack.add_named(self.video_holder, "video")
-        self.stack.add_named(audio, "audio")
+        self.stack.add_named(shrinkable(audio), "audio")
         # The strip behind the dock is black only under a video (see look.py).
         self.stack.connect("notify::visible-child-name", lambda st, _p: self._mark_stage())
 
@@ -353,11 +537,13 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.play_btn = btn("media-playback-start-symbolic", "Play / pause (Space)", "win.toggle")
         self.play_btn.add_css_class("play")
         self.transport = Gtk.Box(spacing=4, css_classes=["transport"])
-        for w in (btn("astra-back10-symbolic", "Back 10 s", "win.back10"),
+        back_btn = btn("astra-back10-symbolic", "Back 10 s", "win.back10")
+        forward_btn = btn("astra-fwd10-symbolic", "Forward 10 s", "win.fwd10")
+        for w in (back_btn,
                   btn("media-skip-backward-symbolic", "Previous (Page Up)", "win.previous"),
                   self.play_btn,
                   btn("media-skip-forward-symbolic", "Next (Page Down)", "win.next"),
-                  btn("astra-fwd10-symbolic", "Forward 10 s", "win.fwd10")):
+                  forward_btn):
             self.transport.append(w)
 
         self.repeat_btn = btn("media-playlist-repeat-symbolic", "Repeat (Ctrl+L)", "win.repeat-cycle")
@@ -444,7 +630,17 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.view.add_bottom_bar(self.controls_clamp)
         self.view.set_bottom_bar_style(Adw.ToolbarStyle.FLAT)
         self._mark_stage()
-        self.set_content(self.view)
+        self.set_child(self.view)
+        # A narrow pane or window keeps the main controls; the rest stays in the menu.
+        for limit, hidden in ((900, (self.info_label, self.volume, self.vol_label, self.extras)),
+                              (700, (self.info_label, self.volume, self.vol_label, self.extras, self.quick,
+                                     language_btn)),
+                              (440, (self.info_label, self.volume, self.vol_label, self.extras, self.start_box,
+                                     language_btn, back_btn, forward_btn))):
+            point = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"max-width: {limit}px"))
+            for widget in hidden:
+                point.add_setter(widget, "visible", False)
+            self.add_breakpoint(point)
         self._update_volume_ui()
         self._refresh_playlist()
 
@@ -460,6 +656,28 @@ class PlayerWindow(Adw.ApplicationWindow):
         for code, name in LANGUAGES.items():
             label = name if code else tr(name)
             self.language_menu.append_item(item(label, "win.interface-language", GLib.Variant.new_string(code)))
+
+        several = self.several_menu = Gio.Menu()
+        sec = Gio.Menu()
+        sec.append(tr("New tab"), "win.new-tab")
+        sec.append(tr("New window"), "win.new-window")
+        sec.append(tr("Split right"), "win.split-right")
+        sec.append(tr("Split down"), "win.split-down")
+        several.append_section(None, sec)
+        sec = Gio.Menu()
+        for where, label in (("split", tr("Open videos side by side…")), ("tab", tr("Open videos in tabs…")),
+                             ("window", tr("Open videos in windows…"))):
+            sec.append_item(item(label, "win.open-each", GLib.Variant.new_string(where)))
+        several.append_section(None, sec)
+        sec = Gio.Menu()
+        sec.append(tr("Sound only from the active video"), "win.solo-sound")
+        opened = Gio.Menu()
+        for where, label in (("same", tr("Same player")), ("tab", tr("New tab")), ("window", tr("New window"))):
+            opened.append_item(item(label, "win.open-in", GLib.Variant.new_string(where)))
+        sec.append_submenu(tr("Files opened from the file manager"), opened)
+        sec.append(tr("All videos in fullscreen (F11)"), "win.fullscreen-all")
+        sec.append(tr("Close this video"), "win.close-player")
+        several.append_section(None, sec)
 
         self.recent_menu = Gio.Menu()
         self.open_menu = Gio.Menu()
@@ -604,6 +822,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.main_menu = Gio.Menu()
         sec = Gio.Menu()
         sec.append_submenu(tr("Open"), self.open_menu)
+        sec.append_submenu(tr("Several videos"), self.several_menu)
         sec.append_submenu(tr("Playback"), self.playback_menu)
         sec.append_submenu(tr("Video"), self.video_menu)
         sec.append_submenu(tr("Audio"), self.audio_menu)
@@ -688,6 +907,16 @@ class PlayerWindow(Adw.ApplicationWindow):
             return lambda _a, _p: fn()
 
         add("noop", simple(lambda: None)).set_enabled(False)
+        add("new-tab", simple(self._new_tab))
+        add("new-window", simple(self._new_window))
+        add("split-right", simple(lambda: self._split(Gtk.Orientation.HORIZONTAL)))
+        add("split-down", simple(lambda: self._split(Gtk.Orientation.VERTICAL)))
+        add("open-each", lambda _a, p: self.open_each_dialog(p.get_string()), "s")
+        add("solo-sound", self._act_bool("solo-sound", self._set_solo_sound),
+            state=GLib.Variant.new_boolean(self.settings["solo_sound"]))
+        add("open-in", self._act_open_in, "s", GLib.Variant.new_string(self.settings["open_in"]))
+        add("fullscreen-all", simple(self._toggle_fullscreen_all))
+        add("close-player", simple(self.close))
         add("open", simple(self.open_files_dialog))
         add("open-folder", simple(self.open_folder_dialog))
         add("open-url", simple(lambda: dialogs.ask_url(self, self.open_typed)))
@@ -781,7 +1010,11 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.settings.save()
         action.set_state(value)
         self.app.set_interface_language(code)
-        self._refresh_interface_language()
+        for player in self.app.players:
+            player.lookup_action("interface-language").set_state(value)
+            player._refresh_interface_language()
+        for window in self.app.windows:
+            window.retranslate()
 
     def _refresh_interface_language(self):
         # Keep the engine, paintable, media widgets, and input controllers intact.
@@ -859,9 +1092,13 @@ class PlayerWindow(Adw.ApplicationWindow):
     # ================================================================ input
 
     def _install_input(self):
-        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        keys.connect("key-pressed", self._on_key)
-        self.add_controller(keys)
+        # Any click in a pane, and moving the focus there, makes it the active player.
+        chosen = Gtk.GestureClick(button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        chosen.connect("pressed", self._activated)
+        self.add_controller(chosen)
+        focused = Gtk.EventControllerFocus()
+        focused.connect("enter", self._activated)
+        self.add_controller(focused)
 
         click = Gtk.GestureClick(button=0)
         click.connect("pressed", self._on_video_click)
@@ -891,17 +1128,6 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.context_menu.set_halign(Gtk.Align.START)
         self.context_menu.set_parent(self.overlay)
 
-        for accel, action in (("<Ctrl>o", "win.open"), ("<Ctrl>f", "win.open-folder"),
-                              ("<Ctrl>u", "win.open-url"), ("<Ctrl>v", "win.paste"),
-                              ("<Ctrl>y", "win.youtube-search"),
-                              ("<Ctrl>e", "win.screenshot"), ("<Ctrl>F1", "win.media-info"),
-                              ("F5", "win.preferences"), ("F1", "win.shortcuts"),
-                              ("<Ctrl><Shift>s", "win.load-subtitle"), ("<Ctrl>q", "app.quit"),
-                              ("<Ctrl>w", "win.stop"), ("F4", "win.stop"),
-                              ("<Ctrl>l", "win.repeat-cycle"), ("<Ctrl>p", "win.pip"),
-                              ("<Ctrl>r", "win.record"), ("<Ctrl><Shift>r", "win.export-ab"),
-                              ("<Ctrl>b", "win.library"), ("<Ctrl>s", "win.save-video")):
-            self.app.set_accels_for_action(action, [accel])
 
     def _on_key(self, ctrl, keyval, keycode, state):
         if self.get_visible_dialog() is not None:
@@ -951,7 +1177,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 "r": lambda: self.nudge_color("contrast", -1), "t": lambda: self.nudge_color("contrast", 1),
                 "y": lambda: self.nudge_color("saturation", -1), "u": lambda: self.nudge_color("saturation", 1),
                 "i": lambda: self.nudge_color("hue", -1), "o": lambda: self.nudge_color("hue", 1),
-                "tab": self.show_status, "f11": self.toggle_fullscreen,
+                "tab": self.show_status, "f11": self._toggle_fullscreen_all,
                 "audioplay": e.toggle, "audiopause": e.pause, "audiostop": self.stop,
                 "audionext": lambda: self.step_playlist(1), "audioprev": lambda: self.step_playlist(-1),
             }
@@ -1100,7 +1326,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                     self.settings["last_dir"] = parent.get_path()
                 self.open_uris(uris, append=append, expand_folder=len(uris) == 1 and not append)
 
-        fd.open_multiple(self, None, done)
+        fd.open_multiple(self.host, None, done)
 
     def open_folder_dialog(self, append=False):
         fd = Gtk.FileDialog(title=tr("Open folder"))
@@ -1114,7 +1340,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             self.settings["last_dir"] = folder.get_path() or self.settings["last_dir"]
             self.open_uris([folder.get_uri()], append=append, expand_folder=False)
 
-        fd.select_folder(self, None, done)
+        fd.select_folder(self.host, None, done)
 
     def play_clipboard(self):
         def got(cb, res):
@@ -1183,7 +1409,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self._refresh_playlist()
         self.title_widget.set_title(entry.title)
         self.title_widget.set_subtitle(f"{idx + 1} / {len(self.playlist)}")
-        self.set_title(tr('{0} - Reefora Player').format(str(entry.title)))
+        self.set_title(tr('{0} - Reefora Player').format(str(entry.title)), str(entry.title))
         self.audio_title.set_label(entry.title)
         self.audio_sub.set_label("")
         self.engine.subtitle_delay = 0
@@ -1233,6 +1459,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 if title:
                     entry.title = title
                     self.title_widget.set_title(title)
+                    self.set_title(tr('{0} - Reefora Player').format(title), title)
                     self._refresh_playlist()
                 if err:
                     self.toast(tr('yt-dlp: {0}').format(str(err.splitlines()[-1])))
@@ -1296,7 +1523,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             else:
                 self.attach_subtitle(f.get_uri())
 
-        fd.open(self, None, done)
+        fd.open(self.host, None, done)
 
     # ------------------------------------------------- speech to subtitles
 
@@ -1457,7 +1684,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             write_playlist_file(f.get_path(), self.playlist.entries)
             self.toast(tr('Saved {0}').format(str(f.get_basename())))
 
-        fd.save(self, None, done)
+        fd.save(self.host, None, done)
 
     def _set_playlist_visible(self, visible):
         self.playlist_revealer.set_reveal_child(visible)
@@ -1469,11 +1696,11 @@ class PlayerWindow(Adw.ApplicationWindow):
     # ======================================================= engine callbacks
 
     def _on_state(self, engine, playing):
-        system.keep_awake(playing)
+        system.keep_awake(any(p.engine.playing for p in self.app.players))
         self.play_btn.set_icon_name("media-playback-pause-symbolic" if playing else "media-playback-start-symbolic")
         if playing and not self._inhibit_cookie:
             self._inhibit_cookie = self.app.inhibit(
-                self, Gtk.ApplicationInhibitFlags.IDLE | Gtk.ApplicationInhibitFlags.SUSPEND, "Playing media")
+                self.host, Gtk.ApplicationInhibitFlags.IDLE | Gtk.ApplicationInhibitFlags.SUSPEND, "Playing media")
         elif not playing and self._inhibit_cookie:
             self.app.uninhibit(self._inhibit_cookie)
             self._inhibit_cookie = 0
@@ -1590,6 +1817,8 @@ class PlayerWindow(Adw.ApplicationWindow):
     # ================================================================ timer
 
     def _tick(self):
+        if self._closed:
+            return False
         e = self.engine
         if e.uri:
             pos = e.position()
@@ -1886,7 +2115,9 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def _ytdlp_maintenance(self):
         """Weekly update of the managed yt-dlp while "Keep yt-dlp up to date" is on."""
-        if self.settings["ytdlp_managed"] and youtube.update_due(self.settings["ytdlp_last_check"]):
+        if self._closed:
+            return False
+        if self is self.app.players[0] and self.settings["ytdlp_managed"] and youtube.update_due(self.settings["ytdlp_last_check"]):
             self._download_ytdlp(lambda _ok: None, quiet=True)
         GLib.timeout_add_seconds(6 * 3600, self._ytdlp_maintenance)
         return False
@@ -1947,9 +2178,14 @@ class PlayerWindow(Adw.ApplicationWindow):
         from .pip import PipWindow
         if self.is_fullscreen():
             self.unfullscreen()
+        host = self.host
         self.pip = PipWindow(self)
         self.pip.present()
         self.set_visible(False)
+        if len(host.views) == 1:
+            host.set_visible(False)
+        else:
+            host.sync()
         if system.WINDOWS:
             # GTK cannot do it; the window has no title in Windows until it is on screen.
             GLib.timeout_add(150, lambda pip=self.pip: system.keep_above(pip.get_title()) and False)
@@ -1965,6 +2201,8 @@ class PlayerWindow(Adw.ApplicationWindow):
         if not from_close:
             pip.destroy()
         self.set_visible(True)
+        self.host.set_visible(True)
+        self.host.sync()
         self.present()
 
     # ------------------------------------------------------ recording
@@ -2051,7 +2289,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 return
             self._run_export(entry, start, end, precise, web, Path(f.get_path()))
 
-        fd.save(self, None, done)
+        fd.save(self.host, None, done)
 
     def _run_export(self, entry, start, end, precise, web, out):
         cmd = export.build_command(entry.uri, start, end, out, precise, web_page=web)
@@ -2084,7 +2322,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 toast = Adw.Toast(title=GLib.markup_escape_text(f"Saved {out.name}"), timeout=6,
                                   button_label=tr("Show"))
                 toast.connect("button-clicked", lambda _t: Gtk.FileLauncher.new(
-                    Gio.File.new_for_path(str(out))).open_containing_folder(self, None, None))
+                    Gio.File.new_for_path(str(out))).open_containing_folder(self.host, None, None))
                 self.toasts.add_toast(toast)
             return False
 
@@ -2127,7 +2365,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             self._start_export(cmd, self.engine.duration() or 0, out,
                                "Recording stream" if live and not web else "Saving video")
 
-        fd.save(self, None, done)
+        fd.save(self.host, None, done)
 
     def cancel_export(self):
         if self._export is not None:
@@ -2447,7 +2685,7 @@ class PlayerWindow(Adw.ApplicationWindow):
             self._sub2_timer = GLib.timeout_add(100, self._tick_sub2)
 
     def _tick_sub2(self):
-        if self._sub2 is None:
+        if self._sub2 is None or self._closed:
             self._sub2_timer = 0
             self.sub2_label.set_visible(False)
             return False
@@ -2486,6 +2724,9 @@ class PlayerWindow(Adw.ApplicationWindow):
 
     def _maybe_check_updates(self):
         from . import __version__, updater
+        if self._closed or self.app.updates_checked:
+            return False
+        self.app.updates_checked = True
         if self.settings["check_updates"] and updater.due(self.settings["update_last_check"]):
             updater.check_async(__version__, self._offer_update,
                                 lambda: self.settings.__setitem__("update_last_check", time.time()))
@@ -2523,7 +2764,7 @@ class PlayerWindow(Adw.ApplicationWindow):
                 self.show_osd("Downloading the update…", 6000)
                 updater.install_async(release, done)
             elif response == "update":
-                Gtk.UriLauncher(uri=release["page"]).launch(self, None, None)
+                Gtk.UriLauncher(uri=release["page"]).launch(self.host, None, None)
 
         dialog.connect("response", answer)
         dialog.present(self)
@@ -2531,6 +2772,8 @@ class PlayerWindow(Adw.ApplicationWindow):
     # ------------------------------------------------------------ clock
 
     def _tick_clock(self):
+        if self._closed:
+            return False
         mode = self.settings["show_clock"]
         show = mode == "always" or (mode == "fullscreen" and self.is_fullscreen())
         if show:
@@ -2655,7 +2898,17 @@ class PlayerWindow(Adw.ApplicationWindow):
         if write:
             self.settings.save()
 
-    def _on_close(self, *_args):
+    def shutdown(self):
+        """Stop for good: this player's pane, tab or window closes."""
+        if self._closed:
+            return
+        self._closed = True
+        self._loading_index = self._fallback_uri = None
+        if self.pip is not None:
+            self.pip.dispose_handlers()
+            self.pip.destroy()
+            self.pip = None
+        self._cancel_autohide()
         if self._whisper_thread is not None:
             self._whisper_cancel.set()
             self._whisper_thread.join(3)
@@ -2663,4 +2916,7 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.settings.save()
         self.thumbs.shutdown()
         self.engine.shutdown()
-        return False
+        if self._inhibit_cookie:
+            self.app.uninhibit(self._inhibit_cookie)
+            self._inhibit_cookie = 0
+        self.app.remove_player(self)

@@ -311,6 +311,14 @@ SHORTCUTS = [
         ("I / O", "Hue − / +"),
         ("Ctrl+E", "Save screenshot"),
     ]),
+    ("Several videos", [
+        ("Ctrl+T", "New tab"),
+        ("Ctrl+N", "New window"),
+        ("Ctrl+D  /  Ctrl+Shift+D", "Split right / down"),
+        ("Ctrl+Tab", "Next tab"),
+        ("F11", "All videos in fullscreen"),
+        ("Ctrl+Shift+W", "Close this video"),
+    ]),
     ("General", [
         ("Ctrl+O", "Open files"),
         ("Ctrl+F", "Play a folder"),
@@ -425,7 +433,7 @@ class PreferencesDialog:
         # Let the combo row and its popover finish closing before replacing the dialog.
         self._language_change_id = None
         def reopen():
-            if self.win.get_visible():
+            if not self.win._closed:
                 self.win.lookup_action("interface-language").activate(GLib.Variant.new_string(code))
                 PreferencesDialog(self.win).present()
             return GLib.SOURCE_REMOVE
@@ -580,7 +588,7 @@ class PreferencesDialog:
 
     def _open_models(self, _btn):
         whisper.MODELS_DIR.mkdir(parents=True, exist_ok=True)
-        Gtk.FileLauncher(file=Gio.File.new_for_path(str(whisper.MODELS_DIR))).launch(self.win, None, None)
+        Gtk.FileLauncher(file=Gio.File.new_for_path(str(whisper.MODELS_DIR))).launch(self.win.host, None, None)
 
     def _youtube_group(self):
         group = Adw.PreferencesGroup(
@@ -685,7 +693,7 @@ class PreferencesDialog:
             self._yt_row.get_model().append(tr('File: {0}').format(str(f.get_basename())))
             self._yt_row.set_selected(len(self._yt_sources) - 1)
 
-        fd.open(self.win, None, done)
+        fd.open(self.win.host, None, done)
 
     def _switch(self, title, key, subtitle=None, on_change=None):
         row = Adw.SwitchRow(title=title, active=self.win.settings[key])
@@ -735,7 +743,7 @@ class PreferencesDialog:
             self.win.settings["screenshot_dir"] = folder.get_path()
             self.shot_row.set_subtitle(folder.get_path())
 
-        fd.select_folder(self.win, None, done)
+        fd.select_folder(self.win.host, None, done)
 
     def present(self):
         self.dialog.present(self.win)
