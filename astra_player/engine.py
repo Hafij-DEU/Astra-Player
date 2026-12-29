@@ -124,8 +124,8 @@ class Engine(GObject.Object):
 
         self.gtksink = _make("gtk4paintablesink")
         self.paintable = self.gtksink.get_property("paintable")
-        # The property is missing when the sink was built without OpenGL.
-        self.gl = self.paintable.find_property("gl-context") is not None \
+        # On Windows the OpenGL chain ends the program when a video starts, so it is not used there.
+        self.gl = not system.WINDOWS and self.paintable.find_property("gl-context") is not None \
             and self.paintable.get_property("gl-context") is not None
 
         if self.gl:
@@ -151,7 +151,10 @@ class Engine(GObject.Object):
             self.balance = _make("videobalance")
             self.flip = _make("videoflip")
             self.shader = None
-            vfilter = _chain_bin("astra-video", [self.balance, self.flip, _make("videoconvert")])
+            # Direct3D decoders must hand over plain memory, which these elements can work on.
+            sysmem = _make("capsfilter")
+            sysmem.set_property("caps", Gst.Caps.from_string("video/x-raw"))
+            vfilter = _chain_bin("astra-video", [sysmem, self.balance, self.flip, _make("videoconvert")])
         Gst.util_set_object_arg(self.flip, "method", "automatic")
         self.playbin.set_property("video-sink", sink)
         if vfilter is not None:

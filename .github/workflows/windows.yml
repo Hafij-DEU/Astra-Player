@@ -40,7 +40,6 @@ jobs:
             mingw-w64-ucrt-x86_64-gst-plugins-rs
             mingw-w64-ucrt-x86_64-gst-libav
             mingw-w64-ucrt-x86_64-ffmpeg
-            mingw-w64-ucrt-x86_64-mesa
 
       - name: Unit tests
         run: PYTHONUTF8=1 python -m unittest tests/test_dash.py tests/test_library.py tests/test_updater.py tests/test_glitch_fixes.py tests/test_v17.py
@@ -108,7 +107,7 @@ jobs:
           $exe = "$env:LOCALAPPDATA\Programs\Reefora Player\ReeforaPlayer.exe"
           if (-not (Test-Path $exe)) { Get-Content install.log -Tail 30; throw "not installed" }
           New-Item -ItemType Directory -Force selftest | Out-Null
-          $env:GST_DEBUG = "2"
+          $env:GST_DEBUG = "1"
           $test = Start-Process $exe "--selftest `"$PWD\selftest`"" -PassThru -RedirectStandardError selftest/stderr.txt -RedirectStandardOutput selftest/stdout.txt
           if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
           Get-Content selftest/results.txt -Encoding utf8
@@ -116,8 +115,11 @@ jobs:
           if ($hung) { throw "the self-test hung" }
           if ($test.ExitCode) { throw "the self-test failed ($($test.ExitCode))" }
 
-      # The build machine has no graphics card. Mesa's software OpenGL, for this test only, takes the
-      # OpenGL video path that computers with one use.
+      - name: Software OpenGL for the next test
+        run: pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa; test ! -e dist/ReeforaPlayer/_internal/opengl32.dll
+
+      # The build machine has no graphics card. Mesa's software OpenGL, for this test only, lets GTK
+      # draw the window with OpenGL, as on a computer with one.
       - name: Test again with OpenGL
         shell: pwsh
         run: |
@@ -126,7 +128,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$bin"
           Copy-Item "$bin\opengl32.dll", "$bin\libgallium_wgl.dll" $dir
           New-Item -ItemType Directory -Force selftest-gl | Out-Null
-          $env:GST_DEBUG = "2"; $env:GDK_DEBUG = "gl-prefer-gl"; $env:GSK_RENDERER = "gl"
+          $env:GST_DEBUG = "1"; $env:GDK_DEBUG = "gl-prefer-gl"; $env:GSK_RENDERER = "gl"
           $test = Start-Process "$dir\ReeforaPlayer.exe" "--selftest `"$PWD\selftest-gl`"" -PassThru -RedirectStandardError selftest-gl/stderr.txt -RedirectStandardOutput selftest-gl/stdout.txt
           if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
           Get-Content selftest-gl/results.txt -Encoding utf8
