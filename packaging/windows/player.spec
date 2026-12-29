@@ -11,11 +11,11 @@ SKIP = ["opencv", "qml6", "gtk", "python", "hip", "webview2", "validate*", "code
         "lv2", "frei0r", "onnx", "tflite", "burn", "whisper", "elevenlabs", "speechmatics", "aws*", "ndi",
         "spotify", "deepgram", "demucs", "rswebrtc", "webrtchttp", "quinn", "reqwest"]
 
-tools = ROOT / "build" / "windows-tools"
+# yt-dlp, Deno and whisper.cpp are copied to _internal/tools after this. PyInstaller would mix
+# whisper.cpp's libraries with FFmpeg's, which have the same names.
 datas = [(str(ROOT / "astra_player" / name), f"astra_player/{name}") for name in ("icons", "locales")]
 datas += [(str(ROOT / "astra_player" / name), "astra_player") for name in ("changelog.json", "style.css")]
 datas += [(str(ROOT / "LICENSE"), "."), (str(ROOT / "packaging" / "windows" / "THIRD_PARTY_NOTICES.md"), ".")]
-datas += [(str(p), str(Path("tools") / p.parent.relative_to(tools))) for p in tools.rglob("*") if p.is_file()]
 
 a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "windows" / "reefora_player.py")],

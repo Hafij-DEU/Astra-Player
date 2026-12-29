@@ -81,7 +81,13 @@ jobs:
           Get-ChildItem build/windows-tools -Recurse -File | Select-Object Length, Name
 
       - name: Build ReeforaPlayer.exe
-        run: python -m PyInstaller --noconfirm packaging/windows/player.spec
+        run: |
+          python -m PyInstaller --noconfirm packaging/windows/player.spec
+          cp -r build/windows-tools dist/ReeforaPlayer/_internal/tools
+          find dist/ReeforaPlayer -iname '*ggml*' -o -iname '*whisper*'
+          for f in dist/ReeforaPlayer/_internal/gst_plugins/*.dll dist/ReeforaPlayer/_internal/*.dll; do
+            objdump -p "$f" | grep -iE 'DLL Name: .*(ggml|whisper)' | sed "s|^|$(basename "$f")|" || true
+          done
 
       - name: Size
         run: du -sh dist/ReeforaPlayer; du -a dist/ReeforaPlayer | sort -rn | sed -n 1,25p
@@ -105,9 +111,11 @@ jobs:
           $exe = "$env:LOCALAPPDATA\Programs\Reefora Player\ReeforaPlayer.exe"
           if (-not (Test-Path $exe)) { Get-Content install.log -Tail 30; throw "not installed" }
           New-Item -ItemType Directory -Force selftest | Out-Null
+          $env:GST_DEBUG = "GST_PLUGIN_LOADING:4"
           $test = Start-Process $exe "--selftest `"$PWD\selftest`"" -PassThru -RedirectStandardError selftest/stderr.txt -RedirectStandardOutput selftest/stdout.txt
           if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
-          Get-Content selftest/results.txt, selftest/stderr.txt, selftest/stdout.txt -Encoding utf8
+          Get-Content selftest/results.txt -Encoding utf8
+          Get-Content selftest/stderr.txt -Encoding utf8 -Tail 25
           if ($hung) { throw "the self-test hung" }
           if ($test.ExitCode) { throw "the self-test failed ($($test.ExitCode))" }
 
