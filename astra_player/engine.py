@@ -13,10 +13,11 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstPbutils", "1.0")
 from gi.repository import GLib, GObject, Gst, GstPbutils  # noqa: E402
 
-from . import system  # noqa: E402
+from . import dash_demux, system  # noqa: E402
 from .shaders import PASSTHROUGH  # noqa: E402
 
 Gst.init(None)
+dash_demux.register()
 if system.WINDOWS:
     # Without a sound device this old sink stops playback with an error. Without it, autoaudiosink
     # finds no sink that works and plays the video silently.
