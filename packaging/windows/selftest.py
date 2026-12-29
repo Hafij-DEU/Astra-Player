@@ -1,5 +1,6 @@
 """Check the packaged Windows app from the inside: real window, real files, real tools."""
 
+import faulthandler
 import os
 import shutil
 import subprocess
@@ -14,6 +15,7 @@ def run(folder):
     os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="player-config-")
     os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp(prefix="player-data-")
     report = open(folder / "results.txt", "w", encoding="utf-8", buffering=1)
+    faulthandler.enable(report)  # where a native crash happened
     failed = []
 
     def check(name, ok, detail=""):
@@ -59,6 +61,7 @@ def _checks(folder, check, info):
                         *args, str(media / name)] if "-vn" not in args else
                        ["ffmpeg", "-v", "error", "-y", "-i", str(clip), "-t", "8", *args, str(media / name)], check=True)
 
+    info("test files made")
     from gi.repository import Gio, GLib, Gtk
 
     from astra_player import __version__, export, system, youtube
@@ -69,12 +72,15 @@ def _checks(folder, check, info):
     check("yt-dlp found by the app", youtube.have_ytdlp(), str(youtube.ytdlp_command()))
     check("ffmpeg found by the app", export.available())
 
+    info("starting the app")
     app = AstraApp()
     app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
     app.register(None)
     app.settings["whats_new_seen"] = __version__
     app.settings["check_updates"] = False
+    info("registered")
     app.activate()
+    info("activated")
     win, context = app.window, GLib.MainContext.default()
     errors = []
     win.engine.connect("error", lambda _e, message: errors.append(message))

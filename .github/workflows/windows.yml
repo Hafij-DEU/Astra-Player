@@ -104,9 +104,10 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $exe = "$env:LOCALAPPDATA\Programs\Reefora Player\ReeforaPlayer.exe"
           if (-not (Test-Path $exe)) { Get-Content install.log -Tail 30; throw "not installed" }
-          $test = Start-Process $exe "--selftest `"$PWD\selftest`"" -PassThru
+          New-Item -ItemType Directory -Force selftest | Out-Null
+          $test = Start-Process $exe "--selftest `"$PWD\selftest`"" -PassThru -RedirectStandardError selftest/stderr.txt -RedirectStandardOutput selftest/stdout.txt
           if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
-          Get-Content selftest/results.txt -Encoding utf8
+          Get-Content selftest/results.txt, selftest/stderr.txt, selftest/stdout.txt -Encoding utf8
           if ($hung) { throw "the self-test hung" }
           if ($test.ExitCode) { throw "the self-test failed ($($test.ExitCode))" }
 
