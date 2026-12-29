@@ -22,6 +22,10 @@
       {
         "type": "Fixed",
         "text": "The player could crash when the next file started while the speed was not 1×."
+      },
+      {
+        "type": "Fixed",
+        "text": "The time in the preview above the seek bar can be read in the light styles too."
       }
     ]
   },

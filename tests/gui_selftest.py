@@ -251,7 +251,7 @@ def scenario(app):
 
 def several_checks(app, win):
     """Several videos at once: split view, tabs and windows."""
-    from gi.repository import Gdk, Gtk
+    from gi.repository import Adw, Gdk, Gtk
 
     from astra_player.main_window import MAX_PANES
 
@@ -289,6 +289,15 @@ def several_checks(app, win):
     win.stop()
     win.playlist.clear()
     shot("one", host)
+    # The box above the seek bar is dark in the light styles too, so its text must be light.
+    style = app.look.style
+    scheme = style.get_color_scheme()
+    style.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
+    pump(0.3)
+    colour = win.thumb_label.get_color()
+    style.set_color_scheme(scheme)
+    check("seek preview time is readable in a light style", min(colour.red, colour.green, colour.blue) > 0.8,
+          colour.to_string())
     check("one video: no tab strip", not host.strip.get_visible() and not win.close_btn.get_visible())
 
     win.open_each([clip, hevc, clip], "split")

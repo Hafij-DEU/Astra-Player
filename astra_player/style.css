@@ -192,6 +192,7 @@ headerbar.fs .header-extras button {
 .seek-preview {
   padding: 4px;
   background-color: alpha(#0b0b0d, 0.9);
+  color: #ffffff; /* the box is dark in light styles too */
   border-radius: 10px;
   box-shadow: 0 4px 16px alpha(#000000, 0.5);
 }
