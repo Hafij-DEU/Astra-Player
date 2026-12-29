@@ -186,6 +186,7 @@ class PlayerView(Adw.BreakpointBin):
         self.app = app
         self.title = self.window_title = "Reefora Player"
         self._closed = False
+        self._resumed_at = 0
         # Menus and buttons in here find "win.…" in this player, not in another one.
         self._actions = Gio.SimpleActionGroup()
         self.insert_action_group("win", self._actions)
@@ -1844,7 +1845,7 @@ class PlayerView(Adw.BreakpointBin):
             return True
         self._user_seek_until = time.monotonic() + 0.4
         self.pos_label.set_label(fmt_time(value))
-        self.engine.seek(value, accurate=False)
+        self.engine.seek(value)
         return False
 
     # ============================================================ operations
@@ -1853,7 +1854,7 @@ class PlayerView(Adw.BreakpointBin):
         if not self.engine.uri:
             return
         self.engine.seek_relative(delta)
-        pos = (self.engine.position() or 0) + delta
+        pos = self.engine.position() or 0
         sign = "+" if delta > 0 else "−"
         self.show_osd(f"{sign}{abs(delta)} s   {fmt_time(pos)} / {fmt_time(self.engine.duration())}")
 

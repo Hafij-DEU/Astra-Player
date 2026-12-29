@@ -305,7 +305,7 @@ class PipWindow(Gtk.Window):
             return True
         self._user_seek_until = time.monotonic() + 0.4
         self.pos_label.set_label(fmt_time(value))
-        self.player.engine.seek(value, accurate=False)
+        self.player.engine.seek(value)
         self._show_controls()
         return False
 

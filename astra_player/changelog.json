@@ -21,6 +21,10 @@
       },
       {
         "type": "Fixed",
+        "text": "Jumping forward or back a little now goes exactly there. In many videos it returned to the same place or even went the wrong way."
+      },
+      {
+        "type": "Fixed",
         "text": "The player could crash when the next file started while the speed was not 1×."
       },
       {

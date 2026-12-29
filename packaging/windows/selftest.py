@@ -156,6 +156,19 @@ def _checks(folder, check, info):
     win.settings["loop_mode"] = "one"
     win.playlist.clear()
     host = win.host
+    # A keyframe only every 20 s: a small jump must not snap back to one behind the old place.
+    rare = media / "rare.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-t", "60",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-g", "500", "-keyint_min", "500",
+                    "-sc_threshold", "0", str(rare)], check=True)
+
+    def shown():
+        return -1 if engine._seek_target is not None else engine.position() or -1
+
+    engine.load(path_to_uri(rare), start=26)
+    wait(lambda: engine.playing and shown() >= 26)
+    win.seek_by(5)
+    check("a small jump forward goes there", wait(lambda: 31 <= shown() <= 36))
     engine.rate = 2.0
     for n in range(12):
         engine.load(path_to_uri((clip, r"C:\Windows\Media\Alarm03.wav")[n % 2]))

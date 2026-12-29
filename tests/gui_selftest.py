@@ -289,6 +289,46 @@ def several_checks(app, win):
     win.stop()
     win.playlist.clear()
     shot("one", host)
+    # A keyframe only every 30 s: jumps must not snap back to one behind the old place.
+    rare = MEDIA / "rare" / "rare.mp4"
+    rare.parent.mkdir(exist_ok=True)
+    subprocess.run(FF + ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=25", "-f", "lavfi", "-i",
+                         "sine=frequency=440:sample_rate=48000", "-t", "95", "-c:v", "libx264", "-preset",
+                         "ultrafast", "-g", "750", "-keyint_min", "750", "-sc_threshold", "0",
+                         "-c:a", "aac", str(rare)], check=True)
+
+    def shown():
+        """The real place, not the one a running jump is heading for."""
+        if win.engine._seek_target is not None:
+            return -1
+        return win.engine.position() or -1
+
+    win.open_uris([path_to_uri(rare)], expand_folder=False)
+    wait_for(win, lambda: win.engine.playing and shown() > 0.3)
+    win.engine.seek(40)
+    wait_for(win, lambda: shown() >= 40)
+    for delta, low, high in ((10, 49.5, 54), (5, 54, 60), (-10, 43, 50)):
+        win.seek_by(delta)
+        check(f"a jump of {delta:+} s goes there", wait_for(win, lambda: low <= shown() <= high), f"{shown():.1f}")
+    before = shown()
+    for _ in range(3):
+        win.seek_by(10)
+        pump(0.05)
+    check("three quick jumps add up", wait_for(win, lambda: before + 29 <= shown() <= before + 36),
+          f"{before:.1f} -> {shown():.1f}")
+    for value in (20, 24, 28, 31, 35):
+        win.seek.emit("change-value", Gtk.ScrollType.JUMP, value)
+        pump(0.03)
+    pump(0.6)
+    check("the slider stays where it was dragged", wait_for(win, lambda: 35 <= shown() <= 39)
+          and 35 <= win.seek.get_value() <= 40, f"{shown():.1f}, slider {win.seek.get_value():.1f}")
+    win.engine.pause()
+    pump(0.3)
+    win.seek_by(10)
+    check("and jumps work while paused", wait_for(win, lambda: 44 <= shown() <= 50) and not win.engine.playing,
+          f"{shown():.1f}")
+    win.stop()
+    win.playlist.clear()
     # The box above the seek bar is dark in the light styles too, so its text must be light.
     style = app.look.style
     scheme = style.get_color_scheme()

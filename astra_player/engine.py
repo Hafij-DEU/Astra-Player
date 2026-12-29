@@ -7,6 +7,8 @@ Video: decoder -> playsink subtitle overlay -> video-sink bin
 Audio: decoder -> [scaletempo ! audioconvert ! equalizer-10bands ! audioconvert] -> autoaudiosink
 """
 
+import time
+
 import gi
 
 gi.require_version("Gst", "1.0")
@@ -195,6 +197,9 @@ class Engine(GObject.Object):
         self.chapters = []
         self._pending_seek = None
         self._pending_play = True
+        self._seek_target = None  # where a running jump goes
+        self._seek_since = 0.0
+        self._seek_again = False
         self._loaded = False
         self._buffering = False
         self._suburi = None
@@ -216,6 +221,7 @@ class Engine(GObject.Object):
         self.tags = {}
         self.chapters = []
         self._loaded = False
+        self._seek_target = None
         self._pending_seek = start if start and start > 0 else None
         self._pending_play = play
         self.playbin.set_property("uri", uri)
@@ -244,6 +250,7 @@ class Engine(GObject.Object):
         self.playbin.set_state(Gst.State.NULL)
         self.uri = None
         self._loaded = False
+        self._seek_target = None
         self._set_playing(False)
 
     def shutdown(self):
@@ -267,6 +274,8 @@ class Engine(GObject.Object):
             self.play()
 
     def position(self):
+        if self._seek_target is not None and time.monotonic() - self._seek_since < 15:
+            return self._seek_target  # on its way there
         ok, pos = self.playbin.query_position(Gst.Format.TIME)
         return pos / SECOND if ok and pos >= 0 else None
 
@@ -280,7 +289,9 @@ class Engine(GObject.Object):
             return q.parse_seeking()[1]
         return False
 
-    def seek(self, seconds, accurate=True):
+    def seek(self, seconds):
+        """Jump to exactly `seconds`. Jumping to the nearest keyframe is quicker, but those can
+        be half a minute apart: a small step forward then ended up behind the old place."""
         if not self.uri:
             return
         dur = self.duration()
@@ -293,15 +304,29 @@ class Engine(GObject.Object):
             # starting fresh at the new spot brings video and audio back at once.
             self.load(self.uri, self._suburi, start=seconds, play=self.playing, external_audio=True)
             return
-        flags = Gst.SeekFlags.FLUSH
-        flags |= Gst.SeekFlags.ACCURATE if accurate else (Gst.SeekFlags.KEY_UNIT | Gst.SeekFlags.SNAP_NEAREST)
-        self.playbin.seek(self.rate, Gst.Format.TIME, flags,
-                          Gst.SeekType.SET, int(seconds * SECOND), Gst.SeekType.NONE, -1)
+        if self._seek_target is not None and time.monotonic() - self._seek_since < 3:
+            self._seek_target = seconds  # dragging the slider: go there when this jump is done
+            self._seek_again = True
+            return
+        self._jump(seconds)
+
+    def _jump(self, seconds):
+        self._seek_target, self._seek_since, self._seek_again = seconds, time.monotonic(), False
+        if not self.playbin.seek(self.rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
+                                 Gst.SeekType.SET, int(seconds * SECOND), Gst.SeekType.NONE, -1):
+            self._seek_target = None
+
+    def _jump_done(self):
+        """The last jump has arrived; make the next one if the user moved on meanwhile."""
+        if self._seek_target is not None and self._seek_again:
+            self._jump(self._seek_target)
+        else:
+            self._seek_target = None
 
     def seek_relative(self, delta):
         pos = self.position()
         if pos is not None:
-            self.seek(pos + delta, accurate=False)
+            self.seek(pos + delta)
 
     def _renew_tempo(self, _pad, info):
         """A new scaletempo for sound of another format.
@@ -333,11 +358,8 @@ class Engine(GObject.Object):
     def set_rate(self, rate):
         self.rate = max(0.1, min(rate, 8.0))
         pos = self.position()
-        if pos is not None and self._loaded and self._external_audio:
-            self.load(self.uri, self._suburi, start=pos, play=self.playing, external_audio=True)
-        elif pos is not None and self._loaded:
-            self.playbin.seek(self.rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
-                              Gst.SeekType.SET, int(pos * SECOND), Gst.SeekType.NONE, -1)
+        if pos is not None and self._loaded:
+            self.seek(pos)
         return self.rate
 
     def frame_step(self, forward=True):
@@ -349,7 +371,7 @@ class Engine(GObject.Object):
         else:
             pos = self.position()
             if pos is not None:
-                self.seek(max(0.0, pos - 1.0 / self.framerate()), accurate=True)
+                self.seek(max(0.0, pos - 1.0 / self.framerate()))
 
     def framerate(self):
         pad = self.playbin.emit("get-video-pad", 0)
@@ -553,13 +575,14 @@ class Engine(GObject.Object):
                 if self._pending_seek is not None or self.rate != 1.0:
                     target = self._pending_seek or 0.0
                     self._pending_seek = None
-                    self.playbin.seek(self.rate, Gst.Format.TIME,
-                                      Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
-                                      Gst.SeekType.SET, int(target * SECOND), Gst.SeekType.NONE, -1)
+                    self._jump(target)
                 if self._pending_play:
                     self.playbin.set_state(Gst.State.PLAYING)
                 self.emit("loaded")
+            else:
+                self._jump_done()
         elif t == Gst.MessageType.EOS:
+            self._seek_target = None
             self.emit("eos")
         elif t == Gst.MessageType.ERROR:
             err, debug = msg.parse_error()
