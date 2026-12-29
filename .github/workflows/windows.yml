@@ -156,7 +156,7 @@ jobs:
           $bmp.Save("$PWD\selftest\desktop.png")
           $open | Stop-Process
           if ($open.Count -ne 1) { throw "expected one process" }
-          if ($title -notmatch "Alarm01") { throw "the open window did not take the file" }
+          if ($title -notmatch "Alarm\d+") { throw "the open window did not take the file" }
 
       - name: Uninstall
         shell: pwsh

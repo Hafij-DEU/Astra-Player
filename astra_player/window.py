@@ -592,7 +592,8 @@ class PlayerWindow(Adw.ApplicationWindow):
         sec = Gio.Menu()
         sec.append_submenu(tr("Aspect ratio"), aspect)
         sec.append_submenu(tr("Rotate / flip"), flip)
-        sec.append_submenu(tr("Pixel shaders"), shaders)
+        if not system.WINDOWS:   # no OpenGL video path there
+            sec.append_submenu(tr("Pixel shaders"), shaders)
         self.video_menu.append_section(None, sec)
         sec = Gio.Menu()
         sec.append(tr("Adjust colors…"), "win.colors")

@@ -6,12 +6,12 @@
 
 *Formerly Astra Player.*
 
-**A free, PotPlayer-style media player for Linux.**<br>
+**A free, PotPlayer-style media player for Linux and Windows.**<br>
 No ads. No account. No subscription. No codec packs to hunt for later.
 
 [![Latest release](https://img.shields.io/github/v/release/Hafij-DEU/Astra-Player?label=release&color=f5a623)](https://github.com/Hafij-DEU/Astra-Player/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational)
+![Platform: Linux and Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-informational)
 ![GTK 4 + libadwaita](https://img.shields.io/badge/GTK%204-libadwaita-4a86cf)
 ![GStreamer](https://img.shields.io/badge/engine-GStreamer%20%2B%20FFmpeg-8a2be2)
 
@@ -39,6 +39,18 @@ No ads. No account. No subscription. No codec packs to hunt for later.
 - **Private.** Nothing is downloaded or read from your browser without asking.
 
 ## Install
+
+### Windows 10 and 11 (64-bit)
+
+Download `Reefora-Player-<version>-Setup.exe` from
+[Releases](https://github.com/Hafij-DEU/Astra-Player/releases/latest) and run it.
+It installs for your user only, needs no administrator rights and brings every
+codec with it. The installer is not signed, so Windows may show a SmartScreen
+warning.
+
+Not in the Windows version: pixel shaders and media-key control (MPRIS).
+
+### Debian and Ubuntu
 
 Download the latest `.deb` from
 [Releases](https://github.com/Hafij-DEU/Astra-Player/releases/latest) and
