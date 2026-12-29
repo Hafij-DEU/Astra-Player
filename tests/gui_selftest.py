@@ -244,7 +244,7 @@ def scenario(app):
     failed = [n for n, ok in results if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} passed", flush=True)
     app.exit_code = 1 if failed else 0
-    app.quit()
+    app._quit()  # as the Quit menu does: stops the player first
 
 
 def _probe_duration(path):
