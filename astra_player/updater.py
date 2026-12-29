@@ -1,5 +1,8 @@
 """Check GitHub for a newer Reefora Player release and install it on request.
 
+Linux takes the .deb of a release and Windows its -Setup.exe. A release without
+a package for this system is not offered on Windows.
+
 Only the release list is read automatically (once a day, opt-out in
 Preferences). The .deb is downloaded and installed only when the user presses
 Update; apt then also installs any newly recommended extras.
@@ -19,6 +22,9 @@ from pathlib import Path
 
 from gi.repository import GLib
 
+from . import system
+
+PACKAGE = "-Setup.exe" if system.WINDOWS else "_all.deb"
 REPO = "Hafij-DEU/Astra-Player"
 SOURCES = ("https://app-counter.hafijbd.workers.dev/v1/github", "https://api.github.com")
 CHECK_INTERVAL = 24 * 3600
@@ -40,7 +46,7 @@ def pick(data):
     deb = sha256 = ""
     for asset in data.get("assets") or []:
         url, digest = asset.get("browser_download_url") or "", asset.get("digest") or ""
-        if url.startswith(page + "download/") and url.endswith("_all.deb") \
+        if url.startswith(page + "download/") and url.endswith(PACKAGE) \
                 and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
             deb, sha256 = url, digest[7:].lower()
             break
@@ -78,7 +84,7 @@ def check_async(current, callback, checked):
         except OSError:
             return
         GLib.idle_add(lambda: checked() and False)
-        if newer(release["version"], current):
+        if newer(release["version"], current) and (release["deb"] or not system.WINDOWS):
             GLib.idle_add(lambda: callback(release) and False)
 
     threading.Thread(target=worker, daemon=True).start()
@@ -90,7 +96,7 @@ def due(last_check, now=None):
 
 
 def installable(release):
-    return bool(release["deb"]) and os.path.exists("/usr/bin/apt-get")
+    return bool(release["deb"]) and (system.WINDOWS or os.path.exists("/usr/bin/apt-get"))
 
 
 def install_async(release, done):
@@ -98,6 +104,12 @@ def install_async(release, done):
     on the main loop."""
     def worker():
         try:
+            if system.WINDOWS:
+                # The installer outlives this app, so its folder stays.
+                folder = Path(tempfile.mkdtemp(prefix="reefora-player-update-"))
+                err = _install(release, folder / "Reefora-Player-Setup.exe")
+                GLib.idle_add(lambda: done(err) and False)
+                return
             with tempfile.TemporaryDirectory(prefix="astra-update-") as folder:
                 err = _install(release, Path(folder) / "update.deb")
         except (OSError, http.client.HTTPException) as exc:
@@ -116,6 +128,10 @@ def _install(release, path):
             fh.write(chunk)
     if digest.hexdigest() != release["sha256"]:
         return "the download does not match its checksum, so it was not installed"
+    if system.WINDOWS:
+        # /SILENT shows the progress only; the installer waits for this app to close.
+        subprocess.Popen([str(path), "/SILENT", "/CLOSEAPPLICATIONS", "/UPDATE=1"])
+        return None
     proc = subprocess.run(["pkexec", "apt-get", "install", "-y", str(path)], capture_output=True, text=True)
     if proc.returncode == 0:
         return None

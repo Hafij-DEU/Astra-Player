@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-29",
+    "changes": [
+      {
+        "type": "New",
+        "text": "Reefora Player is now also a Windows app, for Windows 10 and 11."
+      }
+    ]
+  },
+  {
     "version": "1.13.1",
     "date": "2026-12-29",
     "changes": [

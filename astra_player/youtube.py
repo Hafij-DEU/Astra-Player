@@ -14,6 +14,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from . import system
+
 SEARCH_COUNT = 25
 # "ytsearch:lofi", "ytsearch10:lofi" (yt-dlp's own search syntax).
 SEARCH_PREFIX = re.compile(r"^\s*ytsearch(?:\d+|all)?:\s*(.*)$", re.I | re.S)
@@ -52,7 +54,9 @@ def have_ytdlp():
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "astra-player"
 MANAGED_DIR = DATA_DIR / "bin"
 RELEASES = "https://github.com/yt-dlp/yt-dlp/releases"
-MANAGED_SIZE = 3_100_000  # shown until the real size is known
+# On Windows this is a program of its own; elsewhere a zipapp that runs with python3.
+PROGRAM = "yt-dlp" + system.EXE
+MANAGED_SIZE = 18_000_000 if system.WINDOWS else 3_100_000  # shown until the real size is known
 UPDATE_INTERVAL = 7 * 86400
 _UA = {"User-Agent": "astra-player"}
 _TAG = re.compile(r"^\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$")
@@ -70,7 +74,7 @@ _ejs = {}
 
 
 def managed_path():
-    return MANAGED_DIR / "yt-dlp"
+    return MANAGED_DIR / PROGRAM
 
 
 def managed_version():
@@ -119,6 +123,8 @@ def needs_keyring(source):
     if not source or source.startswith("file:"):
         return False
     head = source.split(":", 1)[0].lower()
+    if system.WINDOWS:
+        return False  # Windows itself keeps the key
     name, _, keyring = head.partition("+")
     return name in KEYRING_BROWSERS and keyring in ("", "gnomekeyring")
 
@@ -154,7 +160,7 @@ def ytdlp_candidates():
     managed = str(managed_path())
     if managed_enabled and _runnable(managed):
         found.append(managed)
-    return found + _on_path("yt-dlp")
+    return found + _on_path(PROGRAM)
 
 
 def has_ejs(program):
@@ -226,7 +232,8 @@ def ytdlp_command(source=None):
                 py = interpreter(other)
                 if py and other != prog and has_secretstorage(other):
                     return [py, prog]
-    return [prog]
+    # Windows programs write to a pipe in the old system code page unless told otherwise.
+    return [prog, "--encoding", "utf-8"] if system.WINDOWS else [prog]
 
 
 def keyring_missing(source=None):
@@ -258,7 +265,7 @@ def latest_version():
 def remote_size(tag=None):
     """Download size of the zipapp in bytes, or None."""
     try:
-        with _open(f"{RELEASES}/download/{tag or latest_version()}/yt-dlp", "HEAD", 15) as resp:
+        with _open(f"{RELEASES}/download/{tag or latest_version()}/{PROGRAM}", "HEAD", 15) as resp:
             return int(resp.headers.get("Content-Length") or 0) or None
     except (OSError, ValueError, RuntimeError):
         return None
@@ -277,7 +284,7 @@ def download_managed(tag=None, progress=None, cancel=None):
     """Fetch the yt-dlp zipapp into MANAGED_DIR and verify it. Only call after the user agreed."""
     tag = tag or latest_version()
     with _open(f"{RELEASES}/download/{tag}/SHA2-256SUMS") as resp:
-        want = parse_sums(resp.read(200_000).decode("utf-8", "replace")).get("yt-dlp")
+        want = parse_sums(resp.read(200_000).decode("utf-8", "replace")).get(PROGRAM)
     if not want:
         raise RuntimeError("The yt-dlp release has no checksum for yt-dlp")
     MANAGED_DIR.mkdir(parents=True, exist_ok=True)
@@ -285,7 +292,7 @@ def download_managed(tag=None, progress=None, cancel=None):
     part = dest.with_name("yt-dlp.part")
     digest = hashlib.sha256()
     try:
-        with _open(f"{RELEASES}/download/{tag}/yt-dlp") as resp, open(part, "wb") as out:
+        with _open(f"{RELEASES}/download/{tag}/{PROGRAM}") as resp, open(part, "wb") as out:
             total = int(resp.headers.get("Content-Length") or 0) or MANAGED_SIZE
             done = 0
             while chunk := resp.read(1 << 16):
@@ -357,6 +364,19 @@ _BROWSERS = [
 # Folders yt-dlp finds on its own; anything else is passed as an explicit profile path.
 _DEFAULT_DIRS = {".config/BraveSoftware/Brave-Browser", ".config/google-chrome", ".config/chromium",
                  ".config/microsoft-edge", ".config/vivaldi", ".config/opera", ".mozilla/firefox"}
+
+
+if system.WINDOWS:
+    _BROWSERS = [
+        ("Firefox", "firefox", ["AppData/Roaming/Mozilla/Firefox/Profiles"]),
+        ("Brave", "brave", ["AppData/Local/BraveSoftware/Brave-Browser/User Data"]),
+        ("Google Chrome", "chrome", ["AppData/Local/Google/Chrome/User Data"]),
+        ("Chromium", "chromium", ["AppData/Local/Chromium/User Data"]),
+        ("Microsoft Edge", "edge", ["AppData/Local/Microsoft/Edge/User Data"]),
+        ("Vivaldi", "vivaldi", ["AppData/Local/Vivaldi/User Data"]),
+        ("Opera", "opera", ["AppData/Roaming/Opera Software/Opera Stable"]),
+    ]
+    _DEFAULT_DIRS = {folder for _label, _name, folders in _BROWSERS for folder in folders}
 
 
 def has_cookie_db(folder):

@@ -11,7 +11,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import device_count, i18n
+from . import device_count, i18n, system
 from .i18n import tr
 
 from . import __version__  # noqa: E402
@@ -68,8 +68,9 @@ class AstraApp(Adw.Application):
             from .window import PlayerWindow
             self.window = PlayerWindow(self)
             try:
-                from .mpris import Mpris
-                self.mpris = Mpris(self, self.window)
+                if not system.WINDOWS:  # MPRIS is a Linux desktop interface
+                    from .mpris import Mpris
+                    self.mpris = Mpris(self, self.window)
             except Exception as exc:  # MPRIS is optional; never block playback on it
                 print(f"astra-player: MPRIS disabled: {exc}", file=sys.stderr)
         return self.window
@@ -124,7 +125,12 @@ class AstraApp(Adw.Application):
             developers=["Md. Hafijur Rahman"],
             copyright="\u00a9 2026 Md. Hafijur Rahman",
             license_type=Gtk.License.GPL_3_0,
-            comments=tr("A free media player for Linux with every codec built in.\n"
+            comments=tr("A free media player for Windows with every codec built in.\n"
+                        "Built on GStreamer and FFmpeg (gst-libav).\n\n"
+                        "Users are responsible for complying with the terms of service and "
+                        "copyright of the content they play or download.\n\n"
+                        "This app was generated with AI. Developer support may not be available.")
+            if system.WINDOWS else tr("A free media player for Linux with every codec built in.\n"
                      "Built on GStreamer and FFmpeg (gst-libav).\n\n"
                      "Users are responsible for complying with the terms of service and "
                      "copyright of the content they play or download.\n\n"

@@ -7,6 +7,8 @@ from urllib.parse import unquote, urlparse
 
 from gi.repository import Gio
 
+from . import system
+
 VIDEO_EXT = {
     "3g2", "3gp", "amv", "asf", "avi", "divx", "dv", "f4v", "flv", "m2t", "m2ts", "m2v", "m4v",
     "mkv", "mov", "mp4", "mpe", "mpeg", "mpg", "mts", "mxf", "nut", "ogm", "ogv", "qt", "rm",
@@ -28,6 +30,9 @@ def ext_of(path):
 
 def uri_to_path(uri):
     if uri.startswith("file://"):
+        if system.WINDOWS:  # drive letters and network shares
+            path = Gio.File.new_for_uri(uri).get_path()
+            return Path(path) if path else None
         return Path(unquote(urlparse(uri).path))
     return None
 

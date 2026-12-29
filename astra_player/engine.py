@@ -13,6 +13,7 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstPbutils", "1.0")
 from gi.repository import GLib, GObject, Gst, GstPbutils  # noqa: E402
 
+from . import system  # noqa: E402
 from .shaders import PASSTHROUGH  # noqa: E402
 
 Gst.init(None)
@@ -82,14 +83,22 @@ def _gl_rgba_caps():
     return caps
 
 
+HARDWARE_PREFIXES = ("d3d11", "d3d12", "nv", "qsv", "amf") if system.WINDOWS else ("va", "nv", "v4l2")
+_own_ranks = {}
+
+
 def set_hardware_decoding(enabled):
-    """Rank VA-API decoders up or out so decodebin picks or skips them."""
+    """Rank VA-API decoders up or out so decodebin picks or skips them.
+
+    On Windows the Direct3D and NVIDIA decoders keep the rank GStreamer gives them.
+    """
     registry = Gst.Registry.get()
     for feature in registry.get_feature_list(Gst.ElementFactory):
         name = feature.get_name()
-        if name.startswith(("va", "nv", "v4l2")) and "dec" in name and \
+        if name.startswith(HARDWARE_PREFIXES) and "dec" in name and \
                 "Decoder" in (feature.get_metadata("klass") or ""):
-            feature.set_rank(Gst.Rank.PRIMARY + 1 if enabled else Gst.Rank.NONE)
+            rank = _own_ranks.setdefault(name, feature.get_rank()) if system.WINDOWS else Gst.Rank.PRIMARY + 1
+            feature.set_rank(rank if enabled else Gst.Rank.NONE)
 
 
 class Engine(GObject.Object):
@@ -109,7 +118,9 @@ class Engine(GObject.Object):
 
         self.gtksink = _make("gtk4paintablesink")
         self.paintable = self.gtksink.get_property("paintable")
-        self.gl = self.paintable.get_property("gl-context") is not None
+        # The property is missing when the sink was built without OpenGL.
+        self.gl = self.paintable.find_property("gl-context") is not None \
+            and self.paintable.get_property("gl-context") is not None
 
         if self.gl:
             # The GL chain lives inside the video sink, after playsink's own subtitle

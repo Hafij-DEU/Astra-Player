@@ -14,7 +14,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk
 
 from .i18n import LANGUAGES, tr
 
-from . import dash, dialogs, export, whisper, youtube
+from . import dash, dialogs, export, system, whisper, youtube
 from .engine import FLIP_METHODS, Engine, discover
 from .library import Library, make_item
 from .search_dialog import SearchDialog
@@ -1468,6 +1468,7 @@ class PlayerWindow(Adw.ApplicationWindow):
     # ======================================================= engine callbacks
 
     def _on_state(self, engine, playing):
+        system.keep_awake(playing)
         self.play_btn.set_icon_name("media-playback-pause-symbolic" if playing else "media-playback-start-symbolic")
         if playing and not self._inhibit_cookie:
             self._inhibit_cookie = self.app.inhibit(
@@ -1948,7 +1949,10 @@ class PlayerWindow(Adw.ApplicationWindow):
         self.pip = PipWindow(self)
         self.pip.present()
         self.set_visible(False)
-        if not self.settings["pip_hint_shown"]:
+        if system.WINDOWS:
+            # GTK cannot do it; the window has no title in Windows until it is on screen.
+            GLib.timeout_add(150, lambda pip=self.pip: system.keep_above(pip.get_title()) and False)
+        elif not self.settings["pip_hint_shown"]:
             self.settings["pip_hint_shown"] = True
             self.pip.show_hint("Tip: press Alt+Space and choose \u201cAlways on Top\u201d to keep this above other windows")
 
@@ -2505,6 +2509,8 @@ class PlayerWindow(Adw.ApplicationWindow):
         def done(err):
             if err:
                 self.toast(tr('Update failed: {0}').format(str(err)))
+            elif system.WINDOWS:
+                self.app._quit()  # the installer replaces the files and starts the app again
             else:
                 self.toast(tr('Updated to {0}. Restart Reefora Player to use it.').format(version))
 

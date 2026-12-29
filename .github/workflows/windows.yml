@@ -1,0 +1,153 @@
+# Builds Reefora-Player-<version>-Setup.exe, installs it and tests the installed app.
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-cairo
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-libadwaita
+            mingw-w64-ucrt-x86_64-librsvg
+            mingw-w64-ucrt-x86_64-glib-networking
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-gst-plugins-bad
+            mingw-w64-ucrt-x86_64-gst-plugins-ugly
+            mingw-w64-ucrt-x86_64-gst-plugins-rs
+            mingw-w64-ucrt-x86_64-gst-libav
+            mingw-w64-ucrt-x86_64-ffmpeg
+
+      - name: Unit tests
+        run: PYTHONUTF8=1 python -m unittest tests/test_dash.py tests/test_library.py tests/test_updater.py tests/test_glitch_fixes.py tests/test_v17.py
+
+      - name: Install PyInstaller
+        run: python -m pip install --break-system-packages pyinstaller pyinstaller-hooks-contrib
+
+      - name: Fetch yt-dlp, Deno and whisper.cpp
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Each download is compared with the checksum GitHub publishes for it.
+          function Fetch($repo, $asset) {
+            $release = gh api "repos/$repo/releases/latest" | ConvertFrom-Json
+            $item = $release.assets | Where-Object name -eq $asset
+            if (-not $item.digest) { throw "$repo has no $asset with a checksum" }
+            Invoke-WebRequest $item.browser_download_url -OutFile "build/$asset"
+            $sum = "sha256:" + (Get-FileHash "build/$asset" -Algorithm SHA256).Hash.ToLower()
+            if ($sum -ne $item.digest) { throw "$asset does not match its checksum" }
+            Write-Host "$repo $($release.tag_name) $asset"
+          }
+          New-Item -ItemType Directory -Force build/windows-tools/whisper | Out-Null
+          Fetch "yt-dlp/yt-dlp" "yt-dlp.exe"
+          Fetch "denoland/deno" "deno-x86_64-pc-windows-msvc.zip"
+          Fetch "ggml-org/whisper.cpp" "whisper-bin-x64.zip"
+          Copy-Item build/yt-dlp.exe build/windows-tools/
+          Expand-Archive build/deno-x86_64-pc-windows-msvc.zip build/windows-tools -Force
+          Expand-Archive build/whisper-bin-x64.zip build/whisper -Force
+          $cli = Get-ChildItem build/whisper -Recurse -Filter whisper-cli.exe | Select-Object -First 1
+          Copy-Item $cli.FullName build/windows-tools/whisper/
+          Get-ChildItem $cli.DirectoryName -Filter *.dll | Where-Object Name -notmatch "SDL" | Copy-Item -Destination build/windows-tools/whisper/
+          # whisper.cpp is made with Visual C++, whose runtime a fresh Windows lacks.
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll") {
+            Copy-Item "$env:SystemRoot/System32/$dll" build/windows-tools/whisper/
+          }
+          Get-ChildItem build/windows-tools -Recurse -File | Select-Object Length, Name
+
+      - name: Build ReeforaPlayer.exe
+        run: python -m PyInstaller --noconfirm packaging/windows/player.spec
+
+      - name: Size
+        run: du -sh dist/ReeforaPlayer; du -a dist/ReeforaPlayer | sort -rn | head -40
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path astra_player/__init__.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$version" packaging\windows\installer.iss
+          if ($LASTEXITCODE) { throw "Inno Setup failed" }
+
+      # No MSYS2 on the PATH from here on, as on a user's computer.
+      - name: Install it and test the installed app
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/Reefora-Player-*-Setup.exe
+          Start-Process $setup.FullName "/VERYSILENT /SUPPRESSMSGBOXES /LOG=install.log" -Wait
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $exe = "$env:LOCALAPPDATA\Programs\Reefora Player\ReeforaPlayer.exe"
+          if (-not (Test-Path $exe)) { Get-Content install.log -Tail 30; throw "not installed" }
+          $test = Start-Process $exe "--selftest `"$PWD\selftest`"" -PassThru
+          if (-not $test.WaitForExit(420000)) { $test.Kill(); $hung = $true }
+          Get-Content selftest/results.txt -Encoding utf8
+          if ($hung) { throw "the self-test hung" }
+          if ($test.ExitCode) { throw "the self-test failed ($($test.ExitCode))" }
+
+      - name: A second start hands its file to the open window
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $exe = "$env:LOCALAPPDATA\Programs\Reefora Player\ReeforaPlayer.exe"
+          New-Item -ItemType Directory -Force "$env:APPDATA\astra-player" | Out-Null
+          $version = (Get-Item dist/Reefora-Player-*-Setup.exe).Name -replace "Reefora-Player-(.+)-Setup.exe", '$1'
+          Set-Content "$env:APPDATA\astra-player\settings.json" "{`"whats_new_seen`": `"$version`"}"
+          Start-Process $exe; Start-Sleep 12
+          Start-Process $exe "`"$env:SystemRoot\Media\Alarm01.wav`""; Start-Sleep 12
+          $open = @(Get-Process ReeforaPlayer -ErrorAction SilentlyContinue)
+          $title = "$($open.MainWindowTitle)"
+          Write-Host "processes: $($open.Count); title: $title"
+          Get-Content "$env:LOCALAPPDATA\astra-player\log.txt" -Tail 20 -ErrorAction SilentlyContinue
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $bmp.Save("$PWD\selftest\desktop.png")
+          $open | Stop-Process
+          if ($open.Count -ne 1) { throw "expected one process" }
+          if ($title -notmatch "Alarm01") { throw "the open window did not take the file" }
+
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Reefora Player"
+          Start-Process "$dir\unins000.exe" "/VERYSILENT" -Wait; Start-Sleep 3
+          if (Test-Path "$dir\ReeforaPlayer.exe") { throw "still there" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: selftest
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer
+          path: dist/Reefora-Player-*-Setup.exe
+          compression-level: 0

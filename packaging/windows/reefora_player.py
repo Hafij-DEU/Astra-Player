@@ -1,0 +1,51 @@
+"""Start Reefora Player on Windows (built into ReeforaPlayer.exe by player.spec).
+
+    ReeforaPlayer.exe [FILE or LINK …]
+    ReeforaPlayer.exe --prepare            let GStreamer list its plugins once (run by the installer)
+    ReeforaPlayer.exe --selftest FOLDER    drive a real window, write results.txt and pictures there
+"""
+
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(HERE))
+
+from astra_player import system  # noqa: E402
+
+
+def open_log():
+    """A windowed program has no console: keep the messages of the last run in a file."""
+    if sys.stderr is not None:
+        return
+    try:
+        folder = Path(os.environ["XDG_DATA_HOME"]) / "astra-player"
+        folder.mkdir(parents=True, exist_ok=True)
+        sys.stdout = sys.stderr = open(folder / "log.txt", "w", encoding="utf-8", errors="replace", buffering=1)
+    except OSError:
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+
+def main():
+    system.prepare()
+    for folder in (HERE, HERE / "tools", HERE / "tools" / "whisper"):
+        if folder.is_dir():
+            os.environ["PATH"] = str(folder) + os.pathsep + os.environ["PATH"]
+    open_log()
+    if "--prepare" in sys.argv:
+        import gi
+        gi.require_version("Gst", "1.0")
+        from gi.repository import Gst
+        Gst.init(None)
+        return 0
+    if "--selftest" in sys.argv:
+        import selftest
+        return selftest.run(Path(sys.argv[sys.argv.index("--selftest") + 1]))
+    from astra_player.app import main as start
+    return start()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

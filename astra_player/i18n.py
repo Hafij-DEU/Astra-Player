@@ -4,6 +4,8 @@ import locale
 import os
 from pathlib import Path
 
+from . import system
+
 LANGUAGES = {
     "": "System default",
     "en": "English",
@@ -30,7 +32,8 @@ def configure(preference):
     global language, _messages
     candidates = [preference] if preference else os.environ.get("LANGUAGE", "").split(":")
     system_locale = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
-                     or os.environ.get("LANG") or locale.getlocale(locale.LC_MESSAGES)[0])
+                     or os.environ.get("LANG") or system.language()
+                     or locale.getlocale(getattr(locale, "LC_MESSAGES", locale.LC_CTYPE))[0])
     candidates.append(system_locale or "")
     language = "en"
     for candidate in candidates:
