@@ -62,10 +62,11 @@ def _checks(folder, check, info):
                        ["ffmpeg", "-v", "error", "-y", "-i", str(clip), "-t", "8", *args, str(media / name)], check=True)
 
     info("test files made")
+    from astra_player.app import AstraApp  # first: it asks for the right GTK version
+
     from gi.repository import Gio, GLib, Gtk
 
     from astra_player import __version__, export, system, youtube
-    from astra_player.app import AstraApp
     from astra_player.playlist import path_to_uri, uri_to_path
 
     check("path and URI round trip", uri_to_path(path_to_uri(clip)) == clip, path_to_uri(clip))
