@@ -162,10 +162,16 @@ class Engine(GObject.Object):
             self.playbin.set_property("video-filter", vfilter)
 
         self.equalizer = _make("equalizer-10bands")
+        self._before_tempo, self._tempo, self._after_tempo = (
+            _make("identity"), _make("scaletempo"), _make("audioconvert"))
+        self._tempo_caps = None
+        self._before_tempo.get_static_pad("src").add_probe(
+            Gst.PadProbeType.EVENT_DOWNSTREAM, self._renew_tempo)
         # Not playbin's mute: the sound server remembers that one for the whole app.
         self._silencer = _make("volume")
         afilter = _chain_bin("astra-audio", [
-            _make("scaletempo"), _make("audioconvert"), self.equalizer, _make("audioconvert"), self._silencer,
+            self._before_tempo, self._tempo, self._after_tempo, self.equalizer, _make("audioconvert"),
+            self._silencer,
         ])
         self.playbin.set_property("audio-filter", afilter)
 
@@ -296,6 +302,33 @@ class Engine(GObject.Object):
         pos = self.position()
         if pos is not None:
             self.seek(pos + delta, accurate=False)
+
+    def _renew_tempo(self, _pad, info):
+        """A new scaletempo for sound of another format.
+
+        It keeps queued sound of the old format, even through NULL, and copies it with
+        the sizes of the new one: at 2x speed the next file could crash the player.
+        Runs in the streaming thread, before the new format reaches the element.
+        """
+        event = info.get_event()
+        if event is None or event.type != Gst.EventType.CAPS:
+            return Gst.PadProbeReturn.OK
+        caps = event.parse_caps()
+        old, before = self._tempo, self._tempo_caps
+        self._tempo_caps = caps.copy()
+        if before is None or before.is_equal(caps):
+            return Gst.PadProbeReturn.OK
+        parent = old.get_parent()
+        self._before_tempo.unlink(old)
+        old.unlink(self._after_tempo)
+        parent.remove(old)
+        old.set_state(Gst.State.NULL)
+        self._tempo = _make("scaletempo")
+        parent.add(self._tempo)
+        self._tempo.link(self._after_tempo)
+        self._tempo.sync_state_with_parent()
+        self._before_tempo.link(self._tempo)
+        return Gst.PadProbeReturn.OK
 
     def set_rate(self, rate):
         self.rate = max(0.1, min(rate, 8.0))

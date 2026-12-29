@@ -18,6 +18,10 @@
       {
         "type": "Improved",
         "text": "The window can be made much smaller; buttons that do not fit move to the menu."
+      },
+      {
+        "type": "Fixed",
+        "text": "The player could crash when the next file started while the speed was not 1×."
       }
     ]
   },

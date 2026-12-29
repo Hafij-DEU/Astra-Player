@@ -149,6 +149,7 @@ def scenario(app):
     win.seek_by(10)
     check("seek +10 s", wait_for(win, lambda: (e.position() or 0) >= 9.5), f"pos={e.position()}")
     win.set_speed(2.0)
+    wait_for(win, lambda: e.position() is not None)
     p0 = e.position()
     pump(1.0)
     check("2x speed", (e.position() - p0) > 1.5, f"advanced {e.position() - p0:.2f}s")
@@ -272,6 +273,17 @@ def several_checks(app, win):
 
     clip, hevc = path_to_uri(MEDIA / "a_clip.mkv"), path_to_uri(MEDIA / "b_hevc.mp4")
     win.settings["resume_playback"] = False
+    # GStreamer's speed element crashed here in most runs until it was renewed for each format.
+    win.engine.rate = 2.0
+    for n in range(16):
+        win.engine.load((clip, hevc, path_to_uri(MEDIA / "c_song.flac"))[n % 3])
+        pump(0.3)
+    wait_for(win, lambda: win.engine.position() is not None)
+    start = win.engine.position()
+    pump(1.0)
+    check("files of different formats follow each other at 2x speed",
+          1.4 < win.engine.position() - start < 2.8, f"{win.engine.position() - start:.2f} s in 1 s")
+    win.engine.rate = 1.0
     win.settings["loop_mode"] = "one"
     host = win.host
     win.stop()

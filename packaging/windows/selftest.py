@@ -156,6 +156,13 @@ def _checks(folder, check, info):
     win.settings["loop_mode"] = "one"
     win.playlist.clear()
     host = win.host
+    engine.rate = 2.0
+    for n in range(12):
+        engine.load(path_to_uri((clip, r"C:\Windows\Media\Alarm03.wav")[n % 2]))
+        wait(lambda: False, 0.4)
+    check("files of different formats follow each other at 2x speed", wait(lambda: engine.playing))
+    engine.rate = 1.0
+    engine.stop()
     win.open_each([path_to_uri(clip)] * 3, "split")
     views = win.page.views
     check("three videos side by side", len(views) == 3 and wait(lambda: all(
