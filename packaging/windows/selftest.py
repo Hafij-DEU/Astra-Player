@@ -35,7 +35,7 @@ def run(folder):
 
 def _checks(folder, check, info):
     def tool(name, *args):
-        path = shutil.which(name)
+        path = shutil.which(name) or shutil.which(name, path=os.environ["ASTRA_WHISPER_DIR"])
         if not path:
             return ""
         out = subprocess.run([path, *args], capture_output=True, text=True, errors="replace", timeout=90)
@@ -44,7 +44,7 @@ def _checks(folder, check, info):
     for name, args, want in (("ffmpeg", ["-version"], "ffmpeg version"), ("yt-dlp", ["--version"], "20"),
                              ("deno", ["--version"], "deno"), ("whisper-cli", ["--help"], "usage")):
         out = tool(name, *args)
-        check(f"{name} runs", want in out, f"{shutil.which(name)} {out[:60]!r}")
+        check(f"{name} runs", want in out, f"{out[:60]!r}")
 
     media = Path(tempfile.mkdtemp(prefix="player-media-")) / "Vidéo Şarkı বাংলা #1"
     media.mkdir()
@@ -66,12 +66,13 @@ def _checks(folder, check, info):
 
     from gi.repository import Gio, GLib, Gtk
 
-    from astra_player import __version__, export, system, youtube
+    from astra_player import __version__, export, system, whisper, youtube
     from astra_player.playlist import path_to_uri, uri_to_path
 
     check("path and URI round trip", uri_to_path(path_to_uri(clip)) == clip, path_to_uri(clip))
     check("yt-dlp found by the app", youtube.have_ytdlp(), str(youtube.ytdlp_command()))
     check("ffmpeg found by the app", export.available())
+    check("speech engine found by the app", whisper.find_backend() is not None, str(whisper.find_backend()))
 
     info("starting the app")
     app = AstraApp()

@@ -73,7 +73,7 @@ def model_installed(name):
 
 def find_backend():
     """Return ("cli", path), ("python", interpreter) or None."""
-    cli = shutil.which("whisper-cli")
+    cli = shutil.which("whisper-cli", path=os.environ.get("ASTRA_WHISPER_DIR")) or shutil.which("whisper-cli")
     if cli:
         return "cli", cli
     if find_spec("pywhispercpp") is not None:

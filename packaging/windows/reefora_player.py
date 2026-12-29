@@ -41,7 +41,9 @@ def keep_ffmpeg_loaded():
 
 def main():
     system.prepare()
-    for folder in (HERE, HERE / "tools", HERE / "tools" / "whisper"):
+    # Not on the PATH: its libraries have the same names as FFmpeg's and would be mixed up with them.
+    os.environ["ASTRA_WHISPER_DIR"] = str(HERE / "tools" / "whisper")
+    for folder in (HERE / "tools", HERE):
         if folder.is_dir():
             os.environ["PATH"] = str(folder) + os.pathsep + os.environ["PATH"]
     open_log()
