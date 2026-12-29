@@ -6,6 +6,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.request import url2pathname
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -50,7 +51,7 @@ class DashTest(unittest.TestCase):
     def test_long_video_gets_a_manifest(self):
         uri = self.make()
         self.assertTrue(uri.startswith("file://") and uri.endswith(".mpd"))
-        root = ET.parse(uri[len("file://"):]).getroot()
+        root = ET.parse(url2pathname(uri[len("file://"):])).getroot()
         self.assertEqual(root.get("mediaPresentationDuration"), "PT117040.746S")
         self.assertEqual([b.text for b in root.iterfind(".//m:BaseURL", NS)],
                          ["https://x/v?a=1&b=2", "https://x/a"])
