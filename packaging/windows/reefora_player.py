@@ -28,15 +28,11 @@ def open_log():
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 
-def keep_ffmpeg_loaded():
-    """FFmpeg's filter library brings ggml, which aborts the program when it is loaded a second
-    time. GStreamer's plugin scan loads and unloads it, so hold on to one copy from the start."""
-    import ctypes
-    for library in HERE.glob("avfilter-*.dll"):
-        try:
-            ctypes.CDLL(str(library))
-        except OSError as exc:
-            print(f"reefora-player: {library.name}: {exc}", file=sys.stderr)
+def limit_plugin_scan():
+    """PyInstaller points GStreamer at the whole program folder, where it would load every library
+    as if it were a plugin; ggml aborts the program when that happens. Name the real folder."""
+    os.environ["GST_PLUGIN_SYSTEM_PATH_1_0"] = str(HERE / "gst_plugins")
+    os.environ["GST_PLUGIN_PATH_1_0"] = ""
 
 
 def main():
@@ -48,7 +44,7 @@ def main():
             os.environ["PATH"] = str(folder) + os.pathsep + os.environ["PATH"]
     open_log()
     if getattr(sys, "frozen", False):
-        keep_ffmpeg_loaded()
+        limit_plugin_scan()
     if "--prepare" in sys.argv:
         import gi
         gi.require_version("Gst", "1.0")
